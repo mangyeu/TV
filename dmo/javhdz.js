@@ -4,7 +4,7 @@
 // Theo cấu trúc plugin_template.js
 // =============================================================================
 
-var BASE_URL = "https://avdbapi.com";
+var BASE_URL = "https://javhdz.today";
 var AVDB_API = "https://avdbapi.com/api.php/provide/vod";
 var SEARCH_TYPES = {
     videos: "video",
