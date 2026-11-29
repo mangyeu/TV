@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin - avdbapi.com/api.php/provide/vod
+// VAAPP Plugin - avdbapi.com/api.php/provide/vod (Lấy link_embed phát video)
 // =============================================================================
 
 // =============================================================================
@@ -9,7 +9,7 @@ function getManifest() {
     return JSON.stringify({
         id: "avdb_vod",
         name: "AVDB VOD",
-        version: "1.0.2",
+        version: "1.0.3",
         baseUrl: "https://avdbapi.com/api.php/provide/vod",
         iconUrl: "https://avdbapi.com/favicon.ico",
         isEnabled: true,
@@ -82,6 +82,31 @@ function joinArrayOrText(val) {
     return String(val);
 }
 
+function getOrigin(url) {
+    var m = (url || "").match(/^(https?:\/\/[^\/]+)/i);
+    return m ? m[1] : "";
+}
+
+function getReferer(url) {
+    var origin = getOrigin(url);
+    return origin ? (origin + "/") : "https://avdbapi.com/";
+}
+
+function resolveUrl(candidate, baseUrl) {
+    if (!candidate) return "";
+    var clean = String(candidate)
+        .replace(/\\\//g, "/")
+        .replace(/\\u0026/g, "&")
+        .trim();
+
+    if (/^https?:\/\//i.test(clean)) return clean;
+    if (/^\/\//.test(clean)) return "https:" + clean;
+
+    var origin = getOrigin(baseUrl);
+    if (!origin) return clean;
+    return origin + (clean.charAt(0) === "/" ? "" : "/") + clean;
+}
+
 function parseListResponse(html) {
     try {
         var data = JSON.parse(html);
@@ -124,9 +149,13 @@ function parseSearchResponse(html) {
 }
 
 /**
- * Hỗ trợ episodes dạng Object ({ "VIP #1": { server_name, server_data: { "Full": { link_embed, link_m3u8 } } } })
- * hoặc dạng Array.
+ * Lấy link_embed ưu tiên (hoặc link_m3u8 / link_mp4 / url) từ episodes
  */
+function pickPlayableLink(epObj) {
+    if (!epObj || typeof epObj !== "object") return "";
+    return epObj.link_embed || epObj.embed || epObj.link_m3u8 || epObj.link_mp4 || epObj.url || "";
+}
+
 function buildServers(episodes) {
     var servers = [];
     if (!episodes) return servers;
@@ -158,7 +187,7 @@ function buildServers(episodes) {
         if (Array.isArray(sData)) {
             for (var i = 0; i < sData.length; i++) {
                 var epItem = sData[i] || {};
-                var playUrl = epItem.link_m3u8 || epItem.link_embed || epItem.url || "";
+                var playUrl = pickPlayableLink(epItem);
                 if (playUrl) {
                     epList.push({
                         id:   playUrl,
@@ -173,7 +202,7 @@ function buildServers(episodes) {
                 if (sData.hasOwnProperty(eKey)) {
                     idx++;
                     var epObj = sData[eKey] || {};
-                    var streamUrl = epObj.link_m3u8 || epObj.link_embed || epObj.url || "";
+                    var streamUrl = pickPlayableLink(epObj);
                     if (streamUrl) {
                         epList.push({
                             id:   streamUrl,
@@ -228,22 +257,28 @@ function parseMovieDetail(html) {
     }
 }
 
+/**
+ * Nhận link_embed (hoặc link stream trực tiếp) từ tập đã chọn:
+ * - Nếu là .m3u8 / .mp4 trực tiếp -> isEmbed: false để phát ngay
+ * - Nếu là link_embed (VD: https://upload18.to/play/index/...) -> isEmbed: true để app tải HTML và gọi parseEmbedResponse
+ */
 function parseDetailResponse(html) {
-    var url = (html || "").trim();
-    if (!url) return JSON.stringify({ url: "", isEmbed: false });
+    var rawUrl = (html || "").trim();
+    if (!rawUrl) return JSON.stringify({ url: "", isEmbed: false });
 
-    var isDirectStream = /\.(m3u8|mp4)(\?.*)?$/i.test(url);
-    var mime = url.indexOf(".m3u8") !== -1 ? "application/x-mpegURL" : "video/mp4";
+    var isDirectStream = /\.(m3u8|mp4)(\?.*)?$/i.test(rawUrl);
+    var mime = rawUrl.toLowerCase().indexOf(".m3u8") !== -1 ? "application/x-mpegURL" : "video/mp4";
 
     var headers = {
-        "Referer":    "https://avdbapi.com/",
-        "Origin":     "https://avdbapi.com",
+        "Referer":    getReferer(rawUrl),
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     };
+    var origin = getOrigin(rawUrl);
+    if (origin) headers["Origin"] = origin;
 
     if (isDirectStream) {
         return JSON.stringify({
-            url: url,
+            url: rawUrl,
             isEmbed: false,
             mimeType: mime,
             headers: headers
@@ -251,34 +286,40 @@ function parseDetailResponse(html) {
     }
 
     return JSON.stringify({
-        url: url,
+        url: rawUrl,
         isEmbed: true,
         headers: headers
     });
 }
 
+/**
+ * Bóc link video trực tiếp (.m3u8 / .mp4) từ HTML của trang embed
+ * hoặc đi tiếp tới iframe / window.location nếu trang embed lồng thêm lớp
+ */
 function parseEmbedResponse(html, sourceUrl) {
+    var body = html || "";
     var commonHeaders = {
-        "Referer":    sourceUrl || "https://avdbapi.com/",
+        "Referer":    getReferer(sourceUrl),
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     };
+    var origin = getOrigin(sourceUrl);
+    if (origin) commonHeaders["Origin"] = origin;
 
     try {
-        var patterns = [
-            /["']?file["']?\s*[:=]\s*["'](https?:[^"'\s]+\.m3u8[^"'\s]*)/i,
-            /["']?file["']?\s*[:=]\s*["'](https?:[^"'\s]+\.mp4[^"'\s]*)/i,
-            /["']?source["']?\s*[:=]\s*["'](https?:[^"'\s]+\.(?:m3u8|mp4)[^"'\s]*)/i,
-            /["']?src["']?\s*[:=]\s*["'](https?:[^"'\s]+\.(?:m3u8|mp4)[^"'\s]*)/i,
-            /["']?url["']?\s*[:=]\s*["'](https?:[^"'\s]+\.(?:m3u8|mp4)[^"'\s]*)/i,
-            /(https?:\/\/[^\s"'<>]+\.m3u8[^\s"'<>]*)/i,
-            /(https?:\/\/[^\s"'<>]+\.mp4[^\s"'<>]*)/i
+        // Chuẩn hóa tạm bản sao để dễ khớp link có \/ hoặc \u0026
+        var normalized = body.replace(/\\\//g, "/").replace(/\\u0026/g, "&");
+
+        var streamPatterns = [
+            /["']?(?:file|hls|m3u8|mp4|source|src|url)["']?\s*[:=]\s*["'](https?:[^"'\s<>]+\.(?:m3u8|mp4)[^"'\s<>]*)/i,
+            /(https?:\/\/[^\s"'<>\\]+\.m3u8[^\s"'<>\\]*)/i,
+            /(https?:\/\/[^\s"'<>\\]+\.mp4[^\s"'<>\\]*)/i
         ];
 
-        for (var i = 0; i < patterns.length; i++) {
-            var m = (html || "").match(patterns[i]);
+        for (var i = 0; i < streamPatterns.length; i++) {
+            var m = normalized.match(streamPatterns[i]);
             if (m && m[1]) {
-                var videoUrl = m[1].replace(/\\\//g, "/").replace(/\\u0026/g, "&");
-                var mime = videoUrl.indexOf(".m3u8") !== -1 ? "application/x-mpegURL" : "video/mp4";
+                var videoUrl = resolveUrl(m[1], sourceUrl);
+                var mime = videoUrl.toLowerCase().indexOf(".m3u8") !== -1 ? "application/x-mpegURL" : "video/mp4";
                 return JSON.stringify({
                     url: videoUrl,
                     isEmbed: false,
@@ -288,21 +329,36 @@ function parseEmbedResponse(html, sourceUrl) {
             }
         }
 
-        var iframeMatch = (html || "").match(/<iframe[^>]+src=["']([^"']+)["']/i);
+        // Nếu trang embed bọc link trong iframe
+        var iframeMatch = normalized.match(/<iframe[^>]+src=["']([^"']+)["']/i);
         if (iframeMatch && iframeMatch[1]) {
-            var nextUrl = iframeMatch[1];
-            if (nextUrl.indexOf("http") !== 0 && sourceUrl) {
-                var baseMatch = sourceUrl.match(/^https?:\/\/[^\/]+/);
-                if (baseMatch) nextUrl = baseMatch[0] + (nextUrl.indexOf("/") === 0 ? "" : "/") + nextUrl;
+            var nextIframe = resolveUrl(iframeMatch[1], sourceUrl);
+            if (nextIframe && nextIframe !== sourceUrl) {
+                return JSON.stringify({
+                    url: nextIframe,
+                    isEmbed: true,
+                    headers: commonHeaders
+                });
             }
-            if (nextUrl !== sourceUrl) {
-                return JSON.stringify({ url: nextUrl, isEmbed: true, headers: commonHeaders });
+        }
+
+        // Nếu trang embed chuyển hướng qua JS
+        var redirMatch = normalized.match(/window\.location(?:\.href)?\s*=\s*["']([^"']+)["']/i);
+        if (redirMatch && redirMatch[1]) {
+            var nextRedir = resolveUrl(redirMatch[1], sourceUrl);
+            if (nextRedir && nextRedir !== sourceUrl) {
+                return JSON.stringify({
+                    url: nextRedir,
+                    isEmbed: true,
+                    headers: commonHeaders
+                });
             }
         }
     } catch (e) {
         // ignore
     }
 
+    // Nếu không regex ra link stream trực tiếp, trả rỗng để playerType="auto" fallback sang WebView
     return JSON.stringify({ url: "", isEmbed: false });
 }
 
