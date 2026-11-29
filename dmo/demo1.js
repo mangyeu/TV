@@ -1,8 +1,3 @@
-// JAVCC.ME - VAAPP plugin
-// Based on the supplied VAAPP template and JAVCC page source.
-// Player extraction: dynamic pox/dp parsing + HLS scan; embed fallback remains available.
-// NOTE: pure-JS AES is not included in this build; CryptoJS is used only if host provides it.
-// The stream URL is dynamic; do not hard-code Download Helper tokens.
 
 function getManifest() {
     return JSON.stringify({
