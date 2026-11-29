@@ -1,4 +1,3 @@
-
 function getManifest() {
     return JSON.stringify({
         "id": "javcc_me",
