@@ -3,7 +3,7 @@ function getManifest() {
     return JSON.stringify({
         id: "javcc_me",
         name: "JAVCC.ME",
-        version: "1.1.0",
+        version: "1.1.1",
         baseUrl: "https://javcc.me",
         iconUrl: "https://javcc.me/wp-content/uploads/2026/02/javcc.png",
         isEnabled: true,
