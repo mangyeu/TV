@@ -24,7 +24,7 @@ function getManifest() {
 
 function getHomeSections() {
     return JSON.stringify([
-        { slug: "phim-moi", title: "Phim Mới Cập Nhật", type: "Horizontal", path: "" },
+        { slug: "phim-moi", title: "Phim Mới Cập Nhật", type: "Gird", path: "" },
         { slug: "phim-bo", title: "Phim Bộ", type: "Horizontal", path: "" },
         { slug: "phim-le", title: "Phim Lẻ", type: "Horizontal", path: "" },
         { slug: "hoat-hinh", title: "Hoạt Hình", type: "Horizontal", path: "" },
