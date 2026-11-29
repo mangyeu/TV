@@ -5,7 +5,7 @@ function getManifest() {
         "name": "JAVCC.ME",
         "version": "1.1.2",
         "baseUrl": "https://javcc.me",
-        "iconUr"l: "https://javcc.me/wp-content/uploads/2026/02/javcc.png",
+        "iconUr": "https://javcc.me/wp-content/uploads/2026/02/javcc.png",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
