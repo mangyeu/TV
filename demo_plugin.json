@@ -2,9 +2,9 @@
   "version": 1,
   "plugins": [
     {
-        "id": "avdbapi",
-        "name": "AVDB JAV",
-        "version": "1.0.1",
+        "id": "avdb_vod",
+        "name": "AVDB VOD",
+        "version": "1.0.0",
         "baseUrl": "https://avdbapi.com/api.php/provide/vod",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo.js",
         "iconUrl": "https://javhdz.today/favicon.ico"
