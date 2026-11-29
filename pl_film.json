@@ -11,12 +11,12 @@
             "openvax": true
         },
         {
-            "id": "",
-            "name": "KKPhim C",
-            "version": "1.1.2",
+            "id": "kkphim_vaapp",
+            "name": "KKPhim",
+            "version": "1.0.0",
             "baseUrl": "https://phimapi.com",
-            "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/phimhdcss.js",
-            "iconUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/favicon.ico"
+            "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/kkphim_vaapp.js",
+            "iconUrl": "https://kkphim.com/favicon.ico"
         },
         {
             "id": "phim_nguonc",
