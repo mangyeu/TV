@@ -10,6 +10,14 @@
         "iconUrl": "https://javhdz.today/favicon.ico"
     },
     {
+        "id": "javcc_me",
+        "name": "JAVCC.ME",
+        "version": "1.1.2",
+        "baseUrl": "https://javcc.me",
+        "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo1.js",
+        "iconUr": "https://javcc.me/wp-content/uploads/2026/02/javcc.png",
+    },
+    {
         "id": "vlxx",
         "name": "VLXX",
         "version": "1.0.2",
