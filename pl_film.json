@@ -19,9 +19,9 @@
             "iconUrl": "https://kkphim.com/favicon.ico"
         },
         {
-            "id": "phim_nguonc",
-            "name": "Nguồn C",
-            "version": "1.0.1",
+            "id": "nguonc_plugin",
+            "name": "NguonC",
+            "version": "1.0.0",
             "baseUrl": "https://phim.nguonc.com",
             "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/nguonc_plugin.js",
             "iconUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/nguonc.ico"
