@@ -10,7 +10,7 @@ function getManifest() {
     return JSON.stringify({
         id: "xhamsterlive_vi",
         name: "xHamsterLive",
-        version: "1.0.0",
+        version: "1.0.1",
         baseUrl: BASE_URL,
         iconUrl: "https://vi.xhamsterlive.com/favicon.ico",
         isEnabled: true,
@@ -24,25 +24,29 @@ function getManifest() {
 }
 
 function getHomeSections() {
+    // Slug/path theo URL thực tế trên website:
+    // /girls, /couples, /men, /trans, /girls/new, /girls/vietnamese, /girls/vr
     return JSON.stringify([
-        { slug: "", title: "Phòng LIVE nổi bật", type: "Horizontal", path: "/" },
-        { slug: "female", title: "Nữ", type: "Horizontal", path: "/female" },
+        { slug: "", title: "Trang chủ - LIVE", type: "Horizontal", path: "/" },
+        { slug: "girls", title: "Nữ", type: "Horizontal", path: "/girls" },
         { slug: "couples", title: "Cặp đôi", type: "Horizontal", path: "/couples" },
-        { slug: "male", title: "Nam", type: "Horizontal", path: "/male" },
+        { slug: "men", title: "Nam", type: "Horizontal", path: "/men" },
         { slug: "trans", title: "Chuyển giới", type: "Horizontal", path: "/trans" },
-        { slug: "new", title: "Người mẫu mới", type: "Horizontal", path: "/new" }
+        { slug: "girls/new", title: "Người mẫu mới", type: "Horizontal", path: "/girls/new" },
+        { slug: "girls/vietnamese", title: "Người Việt", type: "Horizontal", path: "/girls/vietnamese" },
+        { slug: "girls/vr", title: "VR Cam", type: "Horizontal", path: "/girls/vr" }
     ]);
 }
 
 function getPrimaryCategories() {
     return JSON.stringify([
-        { name: "Nữ", slug: "female" },
+        { name: "Nữ", slug: "girls" },
         { name: "Cặp đôi", slug: "couples" },
-        { name: "Nam", slug: "male" },
+        { name: "Nam", slug: "men" },
         { name: "Chuyển giới", slug: "trans" },
-        { name: "Người mẫu mới", slug: "new" },
-        { name: "Người Việt", slug: "vietnamese" },
-        { name: "VR Cam", slug: "vr" }
+        { name: "Người mẫu mới", slug: "girls/new" },
+        { name: "Người Việt", slug: "girls/vietnamese" },
+        { name: "VR Cam", slug: "girls/vr" }
     ]);
 }
 
@@ -53,9 +57,9 @@ function getFilterConfig() {
             { name: "Mới", slug: "new" }
         ],
         category: [
-            { name: "Nữ", slug: "female" },
+            { name: "Nữ", slug: "girls" },
             { name: "Cặp đôi", slug: "couples" },
-            { name: "Nam", slug: "male" },
+            { name: "Nam", slug: "men" },
             { name: "Chuyển giới", slug: "trans" }
         ]
     });
@@ -281,4 +285,3 @@ function parseEmbedResponse(html, sourceUrl) {
 function parseCategoriesResponse(html) { return "[]"; }
 function parseCountriesResponse(html) { return "[]"; }
 function parseYearsResponse(html) { return "[]"; }
-
