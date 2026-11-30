@@ -1,122 +1,103 @@
 // =============================================================================
-// NHÓM 1: CẤU HÌNH
+// Plugin: NguonC (phim.nguonc.com)
+// Dựa trên mẫu VAAPP Plugin Template
 // =============================================================================
+
 function getManifest() {
     return JSON.stringify({
-        id: "phim_nguonc",
-        name: "Nguồn C",
-        version: "1.0.1",            // ↑ bump version để app cập nhật
-        baseUrl: "https://phim.nguonc.com",
-        iconUrl: "https://phim.nguonc.com/favicon.ico",
-        isEnabled: true,
-        isAdult: false,
-        type: "MOVIE",
-        layoutType: "VERTICAL",
-        playerType: "auto"           // ← ĐỔI: auto để ưu tiên ExoPlayer
+        "id": "nguonc_plugin",
+        "name": "NguonC",
+        "version": "1.0.0",
+        "baseUrl": "https://phim.nguonc.com",
+        "iconUrl": "https://img.nguonc.com/images/img-09db3eee40f54cb2460578bf4de12a59a794f0bed8f461d9442b4073c20bed2d.png",
+        "isEnabled": true,
+        "isAdult": false,
+        "type": "MOVIE",
+        "layoutType": "VERTICAL",
+        "playerType": "embed" // Quan trọng: API trả về liên kết embed, cần WebView để phát
     });
 }
 
 function getHomeSections() {
     return JSON.stringify([
-        { slug: "phim-moi-cap-nhat", title: "Phim Mới Cập Nhật", type: "Horizontal", path: "films/phim-moi-cap-nhat" },
-        { slug: "tv-shows",          title: "TV Shows",          type: "Horizontal", path: "films/danh-sach/tv-shows" },
-        { slug: "phim-le",           title: "Phim Lẻ",           type: "Horizontal", path: "films/danh-sach/phim-le" },
-        { slug: "phim-bo",           title: "Phim Bộ",           type: "Horizontal", path: "films/danh-sach/phim-bo" },
-        { slug: "phim-vietsub",      title: "Phim Vietsub",      type: "Horizontal", path: "films/ngon-ngu/vietsub" }
+        { slug: 'phim-moi-cap-nhat', title: 'Phim Mới Cập Nhật', type: 'Horizontal', path: '' },
+        { slug: 'phim-bo', title: 'Phim Bộ', type: 'Horizontal', path: '' },
+        { slug: 'phim-le', title: 'Phim Lẻ', type: 'Horizontal', path: '' }
     ]);
 }
 
 function getPrimaryCategories() {
     return JSON.stringify([
-        { name: "Hành Động",  slug: "hanh-dong" },
-        { name: "Tình Cảm",   slug: "tinh-cam" },
-        { name: "Hài Hước",   slug: "hai-huoc" },
-        { name: "Kinh Dị",    slug: "kinh-di" },
-        { name: "Viễn Tưởng", slug: "vien-tuong" },
-        { name: "Phiêu Lưu",  slug: "phieu-luu" },
-        { name: "Hoạt Hình",  slug: "hoat-hinh" },
-        { name: "Võ Thuật",   slug: "vo-thuat" },
-        { name: "Cổ Trang",   slug: "co-trang" },
-        { name: "Hình Sự",    slug: "hinh-su" },
-        { name: "Tâm Lý",     slug: "tam-ly" },
-        { name: "Thần Thoại", slug: "than-thoai" },
-        { name: "Chính Kịch", slug: "chinh-kich" },
-        { name: "Gia Đình",   slug: "gia-dinh" }
+        { name: 'Hành Động', slug: 'hanh-dong' },
+        { name: 'Cổ Trang', slug: 'co-trang' },
+        { name: 'Tình Cảm', slug: 'tinh-cam' }
     ]);
 }
 
 function getFilterConfig() {
-    return JSON.stringify({
-        sort: [],
-        category: [
-            { name: "Hành Động",  slug: "hanh-dong" },
-            { name: "Tình Cảm",   slug: "tinh-cam" },
-            { name: "Hài Hước",   slug: "hai-huoc" },
-            { name: "Kinh Dị",    slug: "kinh-di" },
-            { name: "Viễn Tưởng", slug: "vien-tuong" },
-            { name: "Hoạt Hình",  slug: "hoat-hinh" },
-            { name: "Cổ Trang",   slug: "co-trang" }
-        ]
-    });
+    return JSON.stringify({ sort: [], category: [] });
 }
 
 // =============================================================================
-// NHÓM 2: SINH URL
+// NHÓM 2: SINH URL (Trỏ đến API của NguonC)
 // =============================================================================
-var BASE = "https://phim.nguonc.com/api";
 
+// NguonC API: /api/films/danh-sach/{slug}?page={page}
 function getUrlList(slug, filtersJson) {
     var filters = JSON.parse(filtersJson || "{}");
     var page = filters.page || 1;
-    if (slug === "phim-moi-cap-nhat") return BASE + "/films/phim-moi-cap-nhat?page=" + page;
-    if (slug === "phim-vietsub")      return BASE + "/films/ngon-ngu/vietsub?page=" + page;
-    if (slug === "phim-le" || slug === "phim-bo" || slug === "tv-shows")
-        return BASE + "/films/danh-sach/" + slug + "?page=" + page;
-    return BASE + "/films/the-loai/" + slug + "?page=" + page;
+    // Nếu slug là 'phim-moi-cap-nhat' thì dùng endpoint khác
+    if (slug === 'phim-moi-cap-nhat') {
+        return "https://phim.nguonc.com/api/films/phim-moi-cap-nhat?page=" + page;
+    }
+    return "https://phim.nguonc.com/api/films/danh-sach/" + slug + "?page=" + page;
 }
 
 function getUrlSearch(keyword, filtersJson) {
     var page = JSON.parse(filtersJson || "{}").page || 1;
-    return BASE + "/films/search?keyword=" + encodeURIComponent(keyword) + "&page=" + page;
+    return "https://phim.nguonc.com/api/films/search?keyword=" + encodeURIComponent(keyword) + "&page=" + page;
 }
 
-function getUrlDetail(slug) { return BASE + "/film/" + slug; }
+function getUrlDetail(slug) {
+    return "https://phim.nguonc.com/api/film/" + slug;
+}
+
 function getUrlCategories() { return ""; }
-function getUrlCountries()  { return ""; }
-function getUrlYears()      { return ""; }
+function getUrlCountries() { return ""; }
+function getUrlYears() { return ""; }
 
 // =============================================================================
-// NHÓM 3: PARSER
+// NHÓM 3: PARSER (Xử lý JSON từ API)
 // =============================================================================
 
-function parseListResponse(html) {
+/**
+ * Phân tích cú pháp JSON danh sách phim.
+ * API trả về: { status: "success", items: [...], paginate: {...} }
+ */
+function parseListResponse(jsonStr) {
     try {
-        var data = JSON.parse(html);
+        var data = JSON.parse(jsonStr);
         if (data.status !== "success" || !data.items) {
             return JSON.stringify({ items: [], pagination: { currentPage: 1, totalPages: 1 } });
         }
-        var items = [];
-        for (var i = 0; i < data.items.length; i++) {
-            var it = data.items[i];
-            items.push({
-                id:            it.slug,
-                title:         it.name || "",
-                originalTitle: it.original_name || "",
-                posterUrl:     it.thumb_url || it.poster_url || "",
-                backdropUrl:   it.poster_url || "",
-                year:          parseInt(it.year) || 0,
-                description:   (it.description || "").replace(/<[^>]+>/g, ""),
-                quality:       it.quality || "",
-                episode:       it.current_episode || "",
-                language:      it.language || ""
-            });
-        }
-        var p = data.paginate || {};
+
+        var items = data.items.map(function(item) {
+            return {
+                id: item.slug,
+                title: item.name,
+                posterUrl: item.poster_url || item.thumb_url || "",
+                year: item.year || 0,
+                quality: item.quality || "",
+                status: item.current_episode || ""
+            };
+        });
+
+        var pag = data.paginate || {};
         return JSON.stringify({
             items: items,
             pagination: {
-                currentPage: p.current_page || 1,
-                totalPages:  p.total_page  || 1
+                currentPage: pag.current_page || 1,
+                totalPages: pag.total_page || 1
             }
         });
     } catch (e) {
@@ -124,168 +105,90 @@ function parseListResponse(html) {
     }
 }
 
-function parseSearchResponse(html) { return parseListResponse(html); }
+function parseSearchResponse(jsonStr) {
+    return parseListResponse(jsonStr);
+}
 
-function parseMovieDetail(html) {
+/**
+ * Phân tích cú pháp chi tiết phim.
+ * API trả về: { status: "success", movie: {...}, episodes: [{ server_name: "...", items: [{ name, slug, embed, ... }] }] }
+ */
+function parseMovieDetail(jsonStr) {
     try {
-        var data = JSON.parse(html);
-        if (data.status !== "success" || !data.movie) return JSON.stringify({});
-        var m = data.movie;
-
-        var servers = [];
-        var eps = m.episodes || [];
-        for (var s = 0; s < eps.length; s++) {
-            var server = eps[s];
-            var epList = [];
-            var items = server.items || [];
-            for (var i = 0; i < items.length; i++) {
-                var ep = items[i];
-                // ★ Dùng embed URL làm id → parseDetailResponse sẽ fetch & parse ra link video
-                epList.push({
-                    id:   ep.embed,
-                    name: "Tập " + ep.name,
-                    slug: ep.slug
-                });
-            }
-            servers.push({
-                name: server.server_name || ("Server " + (s + 1)),
-                episodes: epList
-            });
+        var data = JSON.parse(jsonStr);
+        if (data.status !== "success" || !data.movie) {
+            return JSON.stringify({ servers: [] });
         }
 
-        var catText = "";
-        if (m.category) {
-            for (var key in m.category) {
-                var list = m.category[key].list || [];
-                for (var k = 0; k < list.length; k++) {
-                    if (catText) catText += ", ";
-                    catText += list[k].name;
+        var movie = data.movie;
+        var servers = [];
+
+        // API thường trả về episodes dưới dạng mảng các server
+        if (data.episodes && Array.isArray(data.episodes)) {
+            data.episodes.forEach(function(server) {
+                var episodes = [];
+                if (server.items && Array.isArray(server.items)) {
+                    server.items.forEach(function(ep) {
+                        episodes.push({
+                            // ID ở đây là liên kết embed, App sẽ dùng trực tiếp để phát
+                            id: ep.embed || ep.link || "",
+                            name: ep.name || "Tập ?",
+                            slug: ep.slug || ""
+                        });
+                    });
                 }
-            }
+                if (episodes.length > 0) {
+                    servers.push({
+                        name: server.server_name || "Server",
+                        episodes: episodes
+                    });
+                }
+            });
         }
 
         return JSON.stringify({
-            id:            m.slug,
-            title:         m.name || "",
-            originalTitle: m.original_name || "",
-            posterUrl:     m.thumb_url || m.poster_url || "",
-            backdropUrl:   m.poster_url || "",
-            description:   (m.description || "").replace(/<[^>]+>/g, ""),
-            servers:       servers,
-            quality:       m.quality || "HD",
-            year:          parseInt(m.year) || 0,
-            rating:        0,
-            status:        m.current_episode || "",
-            duration:      m.time || "",
-            casts:         m.casts || "",
-            director:      m.director || "",
-            category:      catText,
-            language:      m.language || ""
+            id: movie.slug,
+            title: movie.name,
+            posterUrl: movie.poster_url || "",
+            backdropUrl: movie.thumb_url || "",
+            description: movie.description || "",
+            servers: servers,
+            quality: movie.quality || "HD",
+            year: movie.year || 0,
+            rating: 0,
+            status: movie.current_episode || "",
+            duration: movie.time || "",
+            casts: movie.casts || "",
+            director: movie.director || "",
+            category: movie.category ? Object.values(movie.category).flat().join(", ") : ""
         });
     } catch (e) {
-        return JSON.stringify({});
+        return JSON.stringify({ servers: [] });
     }
 }
 
 /**
- * ★ HÀM QUAN TRỌNG NHẤT: Fetch embed URL → bảo App fetch tiếp để parse ra link video
- * Trả về { url: embedUrl, isEmbed: true } → App sẽ GET url đó → gọi parseEmbedResponse()
+ * Vì các liên kết trong episodes đã là embed URL (ví dụ player.nguonc.com/...),
+ * nên trả về trực tiếp để App phát bằng WebView.
  */
-function parseDetailResponse(html) {
-    var url = (html || "").trim();
-    if (!url) return JSON.stringify({ url: "", isEmbed: false });
+function parseDetailResponse(jsonStr) {
+    // jsonStr ở đây thực tế là id của tập (liên kết embed) từ parseMovieDetail
+    // Trong mẫu, nếu id là URL, App sẽ gọi hàm này, nhưng chúng ta có thể trả về trực tiếp
     return JSON.stringify({
-        url: url,
-        isEmbed: true,    // ← Bảo App fetch tiếp embed URL
+        url: jsonStr, // Giả sử App truyền thẳng liên kết embed vào đây
         headers: {
-            "Referer":    "https://phim.nguonc.com/",
-            "Origin":     "https://phim.nguonc.com",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        }
+            "Referer": "https://phim.nguonc.com"
+        },
+        isEmbed: true
     });
 }
 
-/**
- * ★ Parse HTML của embed.streamc.xyz để lấy link video trực tiếp
- * Xử lý nhiều trường hợp:
- *  - Link .m3u8 / .mp4 trong biến JS
- *  - Link trong sources:[{file:"..."}]
- *  - Redirect qua iframe khác
- */
 function parseEmbedResponse(html, sourceUrl) {
-    var commonHeaders = {
-        "Referer":    "https://embed.streamc.xyz/",
-        "Origin":     "https://embed.streamc.xyz",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    };
-
-    try {
-        // 1) Tìm link m3u8/mp4 trực tiếp trong JS
-        //    Các pattern thường gặp: file:"...", sources:[{file:"..."}], src:"..."
-        var patterns = [
-            /["']?file["']?\s*[:=]\s*["'](https?:[^"'\s]+\.m3u8[^"'\s]*)/i,
-            /["']?file["']?\s*[:=]\s*["'](https?:[^"'\s]+\.mp4[^"'\s]*)/i,
-            /["']?source["']?\s*[:=]\s*["'](https?:[^"'\s]+\.(?:m3u8|mp4)[^"'\s]*)/i,
-            /["']?src["']?\s*[:=]\s*["'](https?:[^"'\s]+\.(?:m3u8|mp4)[^"'\s]*)/i,
-            /["']?url["']?\s*[:=]\s*["'](https?:[^"'\s]+\.(?:m3u8|mp4)[^"'\s]*)/i,
-            /(https?:\/\/[^\s"'<>]+\.m3u8[^\s"'<>]*)/i,
-            /(https?:\/\/[^\s"'<>]+\.mp4[^\s"'<>]*)/i
-        ];
-
-        for (var i = 0; i < patterns.length; i++) {
-            var m = html.match(patterns[i]);
-            if (m && m[1]) {
-                var videoUrl = m[1].replace(/\\\//g, "/").replace(/\\u0026/g, "&");
-                var mime = videoUrl.indexOf(".m3u8") !== -1 ? "application/x-mpegURL" : "video/mp4";
-                return JSON.stringify({
-                    url: videoUrl,
-                    isEmbed: false,
-                    mimeType: mime,
-                    headers: commonHeaders
-                });
-            }
-        }
-
-        // 2) Tìm playlist JSON dạng [{file:"..."}]
-        var playlistMatch = html.match(/\[\s*\{[^}]*["']?file["']?\s*:\s*["']([^"']+)["'][^}]*\}\s*\]/);
-        if (playlistMatch && playlistMatch[1]) {
-            var vUrl = playlistMatch[1].replace(/\\\//g, "/");
-            return JSON.stringify({
-                url: vUrl,
-                isEmbed: false,
-                mimeType: vUrl.indexOf(".m3u8") !== -1 ? "application/x-mpegURL" : "video/mp4",
-                headers: commonHeaders
-            });
-        }
-
-        // 3) Tìm iframe con → fetch tiếp
-        var iframeMatch = html.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-        if (iframeMatch && iframeMatch[1]) {
-            var nextUrl = iframeMatch[1];
-            if (nextUrl.indexOf("http") !== 0) {
-                var base = sourceUrl.match(/^https?:\/\/[^\/]+/);
-                nextUrl = (base ? base[0] : "https://embed.streamc.xyz") + nextUrl;
-            }
-            // Tránh lặp vô hạn với chính nó
-            if (nextUrl !== sourceUrl) {
-                return JSON.stringify({ url: nextUrl, isEmbed: true, headers: commonHeaders });
-            }
-        }
-
-        // 4) Tìm link redirect trong JS: window.location = "..."
-        var redirMatch = html.match(/window\.location(?:\.href)?\s*=\s*["'](https?:[^"']+)["']/);
-        if (redirMatch && redirMatch[1]) {
-            return JSON.stringify({ url: redirMatch[1], isEmbed: true, headers: commonHeaders });
-        }
-
-    } catch (e) {
-        // ignore
-    }
-
-    // Không tìm thấy → trả về rỗng, App sẽ fallback sang WebView nếu playerType="auto"
+    // Nếu embed page chứa liên kết phát trực tiếp (m3u8), có thể thử phân tích cú pháp tại đây
+    // Nhưng NguonC thường phát trực tiếp trong iframe của bên thứ ba, nên trả về rỗng
     return JSON.stringify({ url: "", isEmbed: false });
 }
 
 function parseCategoriesResponse(html) { return "[]"; }
-function parseCountriesResponse(html)  { return "[]"; }
-function parseYearsResponse(html)      { return "[]"; }
+function parseCountriesResponse(html) { return "[]"; }
+function parseYearsResponse(html) { return "[]"; }
