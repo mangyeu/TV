@@ -10,6 +10,14 @@
         "iconUrl": "https://javhdz.today/favicon.ico"
     },
     {
+        "id": "xhamsterlive_vi",
+        "name": "xHamsterLive",
+        "version": "1.0.0",
+        "baseUrl": "https://vi.xhamsterlive.com",
+        "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo.js",
+        "iconUrl": "https://vi.xhamsterlive.com/favicon.ico"
+    },
+    {
         "id": "javcc_me",
         "name": "JAVCC.ME",
         "version": "1.1.2",
