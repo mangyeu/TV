@@ -14,7 +14,7 @@ function getManifest() {
     return JSON.stringify({
         id: "avdb_api",
         name: "AVDB Movie",
-        version: "1.0.0",
+        version: "1.0.1",
         baseUrl: AVDB_API_BASE,
         iconUrl: "",
         isEnabled: true,
@@ -92,8 +92,12 @@ function getUrlSearch(keyword, filtersJson) {
 }
 
 function getUrlDetail(slug) {
-    // AVDB/MacCMS API nhận ID phim qua tham số ids.
-    return AVDB_API_BASE + "?ac=detail&ids=" + encodeURIComponent(slug || "");
+    // Tập có thể là link stream trực tiếp hoặc URL trang embed.
+    // Không bọc URL tập phim vào tham số ids của API.
+    var value = String(slug || "").trim();
+    if (/^https?:\/\//i.test(value)) return value;
+    if (/^\/\//.test(value)) return "https:" + value;
+    return AVDB_API_BASE + "?ac=detail&ids=" + encodeURIComponent(value);
 }
 
 function getUrlCategories() {
@@ -127,7 +131,7 @@ function parseListResponse(raw) {
             items.push({
                 id: String(id),
                 title: String(title),
-                posterUrl: firstValue(movie.vod_pic, movie.pic, movie.poster, ""),
+                posterUrl: normalizeMediaUrl(firstValue(movie.vod_pic, movie.vod_pic_thumb, movie.pic, movie.poster, movie.cover, movie.thumb, movie.image, "")),
                 description: firstValue(movie.vod_content, movie.vod_blurb, movie.description, ""),
                 year: firstValue(movie.vod_year, movie.year, ""),
                 category: firstValue(movie.type_name, movie.category, ""),
@@ -168,8 +172,8 @@ function parseMovieDetail(raw) {
         return JSON.stringify({
             id: String(firstValue(movie.vod_id, movie.id, "")),
             title: firstValue(movie.vod_name, movie.title, movie.name, ""),
-            posterUrl: firstValue(movie.vod_pic, movie.pic, movie.poster, ""),
-            backdropUrl: firstValue(movie.vod_pic_slide, movie.vod_pic, movie.pic, ""),
+            posterUrl: normalizeMediaUrl(firstValue(movie.vod_pic, movie.vod_pic_thumb, movie.pic, movie.poster, movie.cover, movie.thumb, movie.image, "")),
+            backdropUrl: normalizeMediaUrl(firstValue(movie.vod_pic_slide, movie.vod_pic, movie.pic, movie.poster, "")),
             description: stripHtml(firstValue(movie.vod_content, movie.vod_blurb, movie.description, "")),
             servers: servers,
             quality: firstValue(movie.vod_version, movie.quality, "HD"),
@@ -244,71 +248,114 @@ function parsePlaySources(movie) {
 // URL trực tiếp được trả về cho player; URL trang trung gian được trả dạng embed.
 function parseDetailResponse(raw) {
     try {
-        var data = safeParse(raw, {});
-        var url = firstValue(data.url, data.play_url, data.src, "");
-        if (!url && data.data) {
-            url = firstValue(data.data.url, data.data.play_url, data.data.src, "");
-        }
-        if (!url && typeof raw === "string") {
-            url = raw.trim();
+        var text = String(raw || "").trim();
+        var data = safeParse(text, null);
+        var url = "";
+
+        if (data) {
+            url = firstValue(data.url, data.play_url, data.src, data.file, "");
+            if (!url && data.data) {
+                url = firstValue(data.data.url, data.data.play_url, data.data.src, data.data.file, "");
+            }
+            if (!url && data.data && data.data.list && data.data.list.length) {
+                var nested = data.data.list[0];
+                url = firstValue(nested.url, nested.play_url, nested.src, nested.file, "");
+            }
+            if (!url && data.list && data.list.length) {
+                var item = data.list[0];
+                url = firstValue(item.url, item.play_url, item.src, item.file, "");
+            }
         }
 
-        url = decodeMaybeBase64(url);
-        if (!url) return JSON.stringify({ url: "", isEmbed: false });
+        if (url) {
+            url = decodeMaybeBase64(String(url).replace(/\\\//g, "/"));
+            return JSON.stringify({
+                url: url,
+                isEmbed: !isDirectVideoUrl(url),
+                headers: {},
+                subtitles: [],
+                mimeType: getVideoMimeType(url)
+            });
+        }
 
-        var isDirect = /\.(m3u8|mp4|mpd)(\?|$)/i.test(url);
-        return JSON.stringify({
-            url: url,
-            isEmbed: !isDirect,
-            headers: {},
-            subtitles: [],
-            mimeType: /\.m3u8(\?|$)/i.test(url) ? "application/x-mpegURL" :
-                      (/\.mp4(\?|$)/i.test(url) ? "video/mp4" : "")
-        });
-    } catch (e) {
-        return JSON.stringify({ url: "", isEmbed: false });
-    }
+        if (/^https?:\/\//i.test(text) || /^\/\//.test(text)) {
+            text = text.replace(/^\/\//, "https://");
+            return JSON.stringify({
+                url: text,
+                isEmbed: !isDirectVideoUrl(text),
+                headers: {},
+                subtitles: [],
+                mimeType: getVideoMimeType(text)
+            });
+        }
+
+        var iframe = text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+        if (iframe && iframe[1]) {
+            return JSON.stringify({
+                url: absoluteUrl(decodeHtmlEntities(iframe[1]), AVDB_API_BASE),
+                isEmbed: true,
+                headers: { "Referer": AVDB_API_BASE },
+                subtitles: []
+            });
+        }
+
+        var stream = extractVideoUrl(text);
+        if (stream) {
+            return JSON.stringify({
+                url: stream,
+                isEmbed: false,
+                headers: { "Referer": AVDB_API_BASE },
+                subtitles: [],
+                mimeType: getVideoMimeType(stream)
+            });
+        }
+    } catch (e) {}
+    return JSON.stringify({ url: "", isEmbed: false, headers: {}, subtitles: [] });
 }
 
 // Xử lý một bước embed phổ biến: JSON có trường url hoặc trang có iframe.
 function parseEmbedResponse(raw, sourceUrl) {
     try {
-        var data = safeParse(raw, null);
+        var text = String(raw || "").trim();
+        var data = safeParse(text, null);
+
         if (data) {
-            var jsonUrl = firstValue(data.url, data.src, data.play, data.play_url, "");
+            var jsonUrl = firstValue(data.url, data.src, data.play, data.play_url, data.file, "");
+            if (!jsonUrl && data.data) {
+                jsonUrl = firstValue(data.data.url, data.data.src, data.data.play_url, data.data.file, "");
+            }
             if (jsonUrl) {
-                jsonUrl = decodeMaybeBase64(jsonUrl);
-                var direct = /\.(m3u8|mp4|mpd)(\?|$)/i.test(jsonUrl);
+                jsonUrl = decodeMaybeBase64(String(jsonUrl).replace(/\\\//g, "/"));
                 return JSON.stringify({
                     url: jsonUrl,
-                    isEmbed: !direct,
-                    headers: {},
-                    mimeType: /\.m3u8(\?|$)/i.test(jsonUrl) ? "application/x-mpegURL" : ""
+                    isEmbed: !isDirectVideoUrl(jsonUrl),
+                    headers: sourceUrl ? { "Referer": sourceUrl } : {},
+                    mimeType: getVideoMimeType(jsonUrl),
+                    subtitles: []
                 });
             }
         }
 
-        var iframe = raw.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+        var iframe = text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
         if (iframe && iframe[1]) {
             return JSON.stringify({
-                url: absoluteUrl(iframe[1], sourceUrl),
+                url: absoluteUrl(decodeHtmlEntities(iframe[1]), sourceUrl),
                 isEmbed: true,
-                headers: {}
+                headers: sourceUrl ? { "Referer": sourceUrl } : {}
             });
         }
 
-        var file = raw.match(/["'](?:file|url|src)["']\s*:\s*["']([^"']+)["']/i);
-        if (file && file[1]) {
-            var stream = file[1].replace(/\\\//g, "/").replace(/\\u0026/g, "&");
+        var stream = extractVideoUrl(text);
+        if (stream) {
             return JSON.stringify({
                 url: stream,
                 isEmbed: false,
-                headers: {},
-                mimeType: /\.m3u8(\?|$)/i.test(stream) ? "application/x-mpegURL" : ""
+                headers: sourceUrl ? { "Referer": sourceUrl } : {},
+                mimeType: getVideoMimeType(stream),
+                subtitles: []
             });
         }
     } catch (e) {}
-
     return JSON.stringify({ url: "", isEmbed: false });
 }
 
@@ -364,6 +411,55 @@ function parseYearsResponse(raw) {
 // HÀM TIỆN ÍCH (ES5, tương thích môi trường plugin)
 // -----------------------------
 
+function normalizeMediaUrl(value) {
+    var url = String(value || "").trim();
+    if (!url) return "";
+    url = decodeHtmlEntities(url).replace(/\\\//g, "/");
+    if (/^https?:\/\//i.test(url)) return url;
+    if (/^\/\//.test(url)) return "https:" + url;
+    if (/^data:image\//i.test(url)) return url;
+    if (url.charAt(0) === "/") return "https://avdbapi.com" + url;
+    return url;
+}
+
+function isDirectVideoUrl(url) {
+    return /\.(m3u8|mp4|mpd|flv|ts)(\?|#|$)/i.test(String(url || "")) ||
+           /[?&](?:type|format)=(?:m3u8|mp4)/i.test(String(url || ""));
+}
+
+function getVideoMimeType(url) {
+    var value = String(url || "");
+    if (/\.m3u8(\?|#|$)/i.test(value) || /[?&]type=m3u8/i.test(value)) return "application/x-mpegURL";
+    if (/\.mp4(\?|#|$)/i.test(value)) return "video/mp4";
+    if (/\.mpd(\?|#|$)/i.test(value)) return "application/dash+xml";
+    return "";
+}
+
+function extractVideoUrl(html) {
+    var text = String(html || "").replace(/\\\//g, "/").replace(/\\u0026/gi, "&");
+    var patterns = [
+        /<source[^>]+src=["']([^"']+)["']/i,
+        /<video[^>]+src=["']([^"']+)["']/i,
+        /["'](?:file|url|src|contentUrl)["']\s*:\s*["']([^"']+)["']/i,
+        /(https?:\/\/[^"'\s<>]+\.(?:m3u8|mp4|mpd)(?:\?[^"'\s<>]*)?)/i
+    ];
+    for (var i = 0; i < patterns.length; i++) {
+        var match = text.match(patterns[i]);
+        if (match && match[1]) return decodeHtmlEntities(match[1]).replace(/\\u0026/gi, "&");
+    }
+    return "";
+}
+
+function decodeHtmlEntities(value) {
+    return String(value || "")
+        .replace(/&amp;/gi, "&")
+        .replace(/&#38;/gi, "&")
+        .replace(/&#x2f;/gi, "/")
+        .replace(/&#47;/gi, "/")
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'");
+}
+
 function safeParse(value, fallback) {
     if (value && typeof value === "object") return value;
     try {
@@ -413,10 +509,13 @@ function decodeMaybeBase64(value) {
 }
 
 function absoluteUrl(url, base) {
+    url = String(url || "").trim();
+    base = String(base || "").trim();
     if (/^https?:\/\//i.test(url)) return url;
     if (/^\/\//.test(url)) return "https:" + url;
-    var match = String(base || "").match(/^(https?:\/\/[^/]+)/i);
+    var match = base.match(/^(https?:\/\/[^/]+)/i);
     if (!match) return url;
     if (url.charAt(0) === "/") return match[1] + url;
-    return String(base).replace(/\/[^/]*$/, "/") + url;
+    var basePath = base.replace(/[?#].*$/, "");
+    return basePath.substring(0, basePath.lastIndexOf("/") + 1) + url;
 }
