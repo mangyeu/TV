@@ -278,9 +278,55 @@ function parseSearchResponse(html) {
 // -----------------------------------------------------------------------------
 // Detail page
 // -----------------------------------------------------------------------------
+// WordPress oEmbed XML is metadata + an iframe wrapper, NOT a direct media URL.
+// Extract the useful fields explicitly so poster/title are not lost.
+function _extractOEmbed(html) {
+    var s = String(html || "");
+    function tag(name) {
+        var re = new RegExp("<" + name + "\\b[^>]*>([\\s\\S]*?)<\\/" + name + ">", "i");
+        var m = s.match(re);
+        return m ? _stripTags(m[1]) : "";
+    }
+    var title = tag("title");
+    var thumb = tag("thumbnail_url");
+    var provider = tag("provider_url");
+    var iframe = _firstMatch(s, [
+        /<iframe\b[^>]+src=["']([^"']+)["']/i
+    ]);
+    var article = _firstMatch(s, [
+        /<blockquote\b[^>]*>\s*<a\b[^>]+href=["']([^"']+)["']/i,
+        /<a\b[^>]+href=["'](https?:\/\/www\.avthai\.us\.com\/[^"']+)["']/i
+    ]);
+    return {
+        title: title,
+        posterUrl: _absolute(thumb),
+        iframeUrl: _absolute(iframe),
+        articleUrl: _absolute(article),
+        providerUrl: _absolute(provider)
+    };
+}
+
 
 function parseMovieDetail(html) {
     try {
+        var oembed = _extractOEmbed(html);
+        if (oembed.iframeUrl || oembed.title || oembed.posterUrl) {
+            var oembedEpisode = oembed.iframeUrl || oembed.articleUrl;
+            return JSON.stringify({
+                id: oembed.articleUrl || oembed.iframeUrl,
+                title: oembed.title || "AVThai",
+                posterUrl: oembed.posterUrl,
+                backdropUrl: oembed.posterUrl,
+                description: "",
+                servers: [{
+                    name: "AVThai Embed",
+                    episodes: oembedEpisode ? [{ id: oembedEpisode, name: "Xem phim", slug: "full" }] : []
+                }],
+                quality: "HD", year: "", rating: "", status: "Full",
+                duration: "", casts: "", director: "", category: ""
+            });
+        }
+
         var data = _jsonTry(html);
         if (data && !Array.isArray(data)) {
             var wp = _wpItem(data);
@@ -345,7 +391,11 @@ function parseMovieDetail(html) {
 // -----------------------------------------------------------------------------
 
 function _extractVideo(html) {
-    var s = String(html || "");
+    var s = String(html || "")
+        .replace(/&amp;/g, "&")
+        .replace(/&#038;/g, "&")
+        .replace(/\\u0026/g, "&")
+        .replace(/\\\\\\//g, "/");
     var url = _firstMatch(s, [
         /<video\b[^>]*>[\s\S]*?<source\b[^>]*src=["']([^"']+\.(?:m3u8|mp4)(?:\?[^"']*)?)/i,
         /<source\b[^>]+src=["']([^"']+\.(?:m3u8|mp4)(?:\?[^"']*)?)/i,
@@ -369,6 +419,8 @@ function _extractVideo(html) {
 
 function parseDetailResponse(html) {
     try {
+        // For a WordPress oEmbed response this returns the iframe's /post/embed/ URL.
+        // VAAPP should fetch it again; parseEmbedResponse then inspects the player page.
         var video = _extractVideo(html);
         if (!video.url) return JSON.stringify({ url: "", isEmbed: false, headers: DEFAULT_HEADERS, subtitles: [] });
         return JSON.stringify({
@@ -386,6 +438,8 @@ function parseDetailResponse(html) {
 
 function parseEmbedResponse(html, sourceUrl) {
     try {
+        // The first iframe in a WP oEmbed document is only a wrapper. Continue
+        // following nested player iframes until a media URL is found.
         var video = _extractVideo(html);
         if (video.url) {
             // Stop recursive embed handling for actual media files.
