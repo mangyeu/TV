@@ -1,20 +1,22 @@
 // =============================================================================
-// Plugin: NguonC (phim.nguonc.com)
-// Dựa trên mẫu VAAPP Plugin Template
+// Plugin: NguonC (phim.nguonc.com) - Tích hợp proxy Cloudflare Worker
 // =============================================================================
+
+// ⚠️ THAY URL NÀY bằng URL Worker của bạn sau khi deploy
+var PROXY_BASE = "https://nguonc-proxy.abc123.workers.dev/?url=";
 
 function getManifest() {
     return JSON.stringify({
         "id": "nguonc_plugin",
         "name": "NguonC",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "baseUrl": "https://phim.nguonc.com",
         "iconUrl": "https://img.nguonc.com/images/img-09db3eee40f54cb2460578bf4de12a59a794f0bed8f461d9442b4073c20bed2d.png",
         "isEnabled": true,
         "isAdult": false,
         "type": "MOVIE",
         "layoutType": "VERTICAL",
-        "playerType": "embed" // Quan trọng: API trả về liên kết embed, cần WebView để phát
+        "playerType": "embed"
     });
 }
 
@@ -39,14 +41,12 @@ function getFilterConfig() {
 }
 
 // =============================================================================
-// NHÓM 2: SINH URL (Trỏ đến API của NguonC)
+// NHÓM 2: SINH URL
 // =============================================================================
 
-// NguonC API: /api/films/danh-sach/{slug}?page={page}
 function getUrlList(slug, filtersJson) {
     var filters = JSON.parse(filtersJson || "{}");
     var page = filters.page || 1;
-    // Nếu slug là 'phim-moi-cap-nhat' thì dùng endpoint khác
     if (slug === 'phim-moi-cap-nhat') {
         return "https://phim.nguonc.com/api/films/phim-moi-cap-nhat?page=" + page;
     }
@@ -67,20 +67,15 @@ function getUrlCountries() { return ""; }
 function getUrlYears() { return ""; }
 
 // =============================================================================
-// NHÓM 3: PARSER (Xử lý JSON từ API)
+// NHÓM 3: PARSER
 // =============================================================================
 
-/**
- * Phân tích cú pháp JSON danh sách phim.
- * API trả về: { status: "success", items: [...], paginate: {...} }
- */
 function parseListResponse(jsonStr) {
     try {
         var data = JSON.parse(jsonStr);
         if (data.status !== "success" || !data.items) {
             return JSON.stringify({ items: [], pagination: { currentPage: 1, totalPages: 1 } });
         }
-
         var items = data.items.map(function(item) {
             return {
                 id: item.slug,
@@ -91,7 +86,6 @@ function parseListResponse(jsonStr) {
                 status: item.current_episode || ""
             };
         });
-
         var pag = data.paginate || {};
         return JSON.stringify({
             items: items,
@@ -109,29 +103,28 @@ function parseSearchResponse(jsonStr) {
     return parseListResponse(jsonStr);
 }
 
-/**
- * Phân tích cú pháp chi tiết phim.
- * API trả về: { status: "success", movie: {...}, episodes: [{ server_name: "...", items: [{ name, slug, embed, ... }] }] }
- */
 function parseMovieDetail(jsonStr) {
     try {
         var data = JSON.parse(jsonStr);
         if (data.status !== "success" || !data.movie) {
             return JSON.stringify({ servers: [] });
         }
-
         var movie = data.movie;
         var servers = [];
 
-        // API thường trả về episodes dưới dạng mảng các server
         if (data.episodes && Array.isArray(data.episodes)) {
             data.episodes.forEach(function(server) {
                 var episodes = [];
                 if (server.items && Array.isArray(server.items)) {
                     server.items.forEach(function(ep) {
+                        var embedUrl = ep.embed || ep.link || "";
+                        // Ghép domain nếu là đường dẫn tương đối
+                        if (embedUrl && embedUrl.indexOf('http') !== 0) {
+                            embedUrl = 'https://player.nguonc.com/' + embedUrl.replace(/^\//, '');
+                        }
                         episodes.push({
-                            // ID ở đây là liên kết embed, App sẽ dùng trực tiếp để phát
-                            id: ep.embed || ep.link || "",
+                            // ID là URL embed GỐC (chưa proxy) - sẽ được bọc proxy khi phát
+                            id: embedUrl,
                             name: ep.name || "Tập ?",
                             slug: ep.slug || ""
                         });
@@ -168,14 +161,17 @@ function parseMovieDetail(jsonStr) {
 }
 
 /**
- * Vì các liên kết trong episodes đã là embed URL (ví dụ player.nguonc.com/...),
- * nên trả về trực tiếp để App phát bằng WebView.
+ * Bọc URL embed qua proxy Cloudflare Worker.
+ * VAXPlayer sẽ tải URL proxy → Worker thêm Referer → streamc.xyz trả video.
  */
 function parseDetailResponse(jsonStr) {
-    // jsonStr ở đây thực tế là id của tập (liên kết embed) từ parseMovieDetail
-    // Trong mẫu, nếu id là URL, App sẽ gọi hàm này, nhưng chúng ta có thể trả về trực tiếp
+    var originalUrl = jsonStr;
+    // Nếu đã là URL proxy rồi thì không bọc lại
+    if (originalUrl.indexOf(PROXY_BASE) !== 0) {
+        originalUrl = PROXY_BASE + encodeURIComponent(originalUrl);
+    }
     return JSON.stringify({
-        url: jsonStr, // Giả sử App truyền thẳng liên kết embed vào đây
+        url: originalUrl,
         headers: {
             "Referer": "https://phim.nguonc.com"
         },
@@ -183,10 +179,28 @@ function parseDetailResponse(jsonStr) {
     });
 }
 
+/**
+ * Nếu proxy trả về trang HTML có chứa m3u8/mp4 → trích xuất
+ * Nếu không → trả về URL proxy để WebView tải
+ */
 function parseEmbedResponse(html, sourceUrl) {
-    // Nếu embed page chứa liên kết phát trực tiếp (m3u8), có thể thử phân tích cú pháp tại đây
-    // Nhưng NguonC thường phát trực tiếp trong iframe của bên thứ ba, nên trả về rỗng
-    return JSON.stringify({ url: "", isEmbed: false });
+    if (!html || typeof html !== 'string') {
+        return JSON.stringify({ url: sourceUrl || "", isEmbed: true });
+    }
+    // Thử trích xuất m3u8 hoặc mp4
+    var m = html.match(/(https?:\/\/[^"'\s\\]+?\.(m3u8|mp4)[^"'\s\\]*)/i);
+    if (m) {
+        return JSON.stringify({
+            url: m[1],
+            isEmbed: false,
+            headers: { "Referer": "https://phim.nguonc.com" }
+        });
+    }
+    // Không trích xuất được → để VAXPlayer dùng WebView tải URL proxy
+    return JSON.stringify({
+        url: sourceUrl || "",
+        isEmbed: true
+    });
 }
 
 function parseCategoriesResponse(html) { return "[]"; }
