@@ -12,7 +12,7 @@
     {
         "id": "xhamsterlive_vi",
         "name": "xHamsterLive",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "baseUrl": "https://vi.xhamsterlive.com",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo.js",
         "iconUrl": "https://vi.xhamsterlive.com/favicon.ico"
