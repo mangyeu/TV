@@ -23,7 +23,7 @@
             "name": "Motphim - Phim Hot",
             "version": "1.0.2",
             "baseUrl": "https://ww4.motphimy.com",
-            "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/nguonc_plugin.js",
+            "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/demoo.js",
             "iconUrl": "https://ww4.motphimy.com/favicon.ico"
         },
         {
