@@ -51,7 +51,7 @@ function getManifest() {
     return JSON.stringify({
         id: "motphim_ww4",
         name: "Motphim - Phim Hot",
-        version: "1.0.3",
+        version: "1.0.4",
         baseUrl: BASE_URL,
         iconUrl: "",
         isEnabled: true,
@@ -256,45 +256,50 @@ function parseMovieDetail(html) {
         var desc = /<meta\b[^>]*name=["']description["'][^>]*content=["']([^"']+)/i.exec(html);
         if (desc) description = decodeHtml(desc[1]);
 
-        // Mỗi .vp-src là một server/ngôn ngữ riêng; chỉ lấy tập trong vùng này.
+        // Mỗi .vp-src là một server/ngôn ngữ riêng. Không giả định các thẻ
+        // đóng nằm liền nhau vì trang có nút "Xem tất cả" sau danh sách tập.
         var servers = [];
-        var serverRegex = /<div\b(?=[^>]*\bclass=["'][^"']*\bvp-src\b[^"']*["'])[^>]*>([\s\S]*?)<\/div>\s*<\/div>/gi;
-        var sm;
-        while ((sm = serverRegex.exec(html)) !== null) {
-            var serverBlock = sm[0];
-            var serverTag = /<div\b[^>]*\bclass=["'][^"']*\bvp-src\b[^"']*["'][^>]*>/i.exec(serverBlock);
-            var serverKey = serverTag ? (attr(serverTag[0], "data-server") || "") : "";
+        var serverOpenRe = /<div\b(?=[^>]*\bclass=["'][^"']*\bvp-src\b[^"']*["'])[^>]*>/gi;
+        var serverOpens = [];
+        var som;
+        while ((som = serverOpenRe.exec(html)) !== null) {
+            serverOpens.push({ index: som.index, tag: som[0] });
+        }
+
+        for (var si = 0; si < serverOpens.length; si++) {
+            var blockStart = serverOpens[si].index;
+            var blockEnd = si + 1 < serverOpens.length ? serverOpens[si + 1].index : html.length;
+            var serverBlock = html.substring(blockStart, blockEnd);
+            var serverKey = attr(serverOpens[si].tag, "data-server") || "";
             var serverLabel = serverKey === "dub" ? "Lồng tiếng" :
                               serverKey === "sub" ? "Vietsub" :
                               (serverKey || "Server");
-
             var episodes = [];
-            var epRegex = /<a\b[^>]*\bclass=["'][^"']*\bvp-ep\b[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi;
+            var epRegex = /<a\b[^>]*\bvp-ep\b[^>]*>([\s\S]*?)<\/a>/gi;
             var em;
             while ((em = epRegex.exec(serverBlock)) !== null) {
-                var epUrl = absoluteUrl(attr(em[0], "href"));
+                var epHref = attr(em[0], "href");
+                var epUrl = absoluteUrl(epHref);
                 var epName = textOf(em[1]);
                 if (!epUrl || !epName) continue;
-                // Dùng path tương đối làm episode.id để tương thích cách VAAPP
-                // gọi getUrlDetail(id); hàm này sẽ chuẩn hóa thành URL đầy đủ.
                 var epPath = epUrl.replace(/^https?:\/\/[^/]+/i, "") || "/";
-                episodes.push({ id: epPath, name: epName, slug: epPath });
+                episodes.push({ id: epPath, name: /^\d+$/.test(epName) ? "Tập " + parseInt(epName, 10) : epName, slug: epPath });
             }
-
-            if (episodes.length) {
-                servers.push({ name: serverLabel, episodes: episodes });
-            }
+            if (episodes.length) servers.push({ name: serverLabel, episodes: episodes });
         }
 
-        // Dự phòng cho HTML biến thể không có wrapper .vp-src.
+        // Dự phòng khi HTML không có wrapper .vp-src nhưng vẫn có link tập.
         if (!servers.length) {
             var fallbackEpisodes = [];
-            var epFallback = /<a\b[^>]*\bclass=["'][^"']*\bvp-ep\b[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi;
+            var epFallback = /<a\b[^>]*\bvp-ep\b[^>]*>([\s\S]*?)<\/a>/gi;
             var fm;
             while ((fm = epFallback.exec(html)) !== null) {
                 var furl = absoluteUrl(attr(fm[0], "href"));
                 var fname = textOf(fm[1]);
-                if (furl && fname) fallbackEpisodes.push({ id: furl, name: fname, slug: furl });
+                if (furl && fname) {
+                    var fpath = furl.replace(/^https?:\/\/[^/]+/i, "") || "/";
+                    fallbackEpisodes.push({ id: fpath, name: /^\d+$/.test(fname) ? "Tập " + parseInt(fname, 10) : fname, slug: fpath });
+                }
             }
             if (fallbackEpisodes.length) servers.push({ name: "Server", episodes: fallbackEpisodes });
         }
