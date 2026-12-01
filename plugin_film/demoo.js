@@ -1,4 +1,3 @@
-
 // =============================================================================
 // VAAPP Plugin - Motphim (Phim Hot dạng GRID)
 // Nguồn: https://ww4.motphimy.com
@@ -54,7 +53,7 @@ function getManifest() {
         name: "Motphim - Phim Hot",
         version: "1.0.2",
         baseUrl: BASE_URL,
-        iconUrl: "",
+        iconUrl: "https://ww4.motphimy.com/favicon.ico",
         isEnabled: true,
         isAdult: false,
         type: "MOVIE",
