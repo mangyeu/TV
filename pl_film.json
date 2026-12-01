@@ -21,7 +21,7 @@
         {
             "id": "motphim_ww4",
             "name": "Motphim - Phim Hot",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "baseUrl": "https://ww4.motphimy.com",
             "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/demoo.js",
             "iconUrl": "https://ww4.motphimy.com/favicon.ico"
