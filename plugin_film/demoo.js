@@ -51,9 +51,9 @@ function getManifest() {
     return JSON.stringify({
         id: "motphim_ww4",
         name: "Motphim - Phim Hot",
-        version: "1.0.2",
+        version: "1.0.3",
         baseUrl: BASE_URL,
-        iconUrl: "https://ww4.motphimy.com/favicon.ico",
+        iconUrl: "",
         isEnabled: true,
         isAdult: false,
         type: "MOVIE",
@@ -275,7 +275,10 @@ function parseMovieDetail(html) {
                 var epUrl = absoluteUrl(attr(em[0], "href"));
                 var epName = textOf(em[1]);
                 if (!epUrl || !epName) continue;
-                episodes.push({ id: epUrl, name: epName, slug: epUrl });
+                // Dùng path tương đối làm episode.id để tương thích cách VAAPP
+                // gọi getUrlDetail(id); hàm này sẽ chuẩn hóa thành URL đầy đủ.
+                var epPath = epUrl.replace(/^https?:\/\/[^/]+/i, "") || "/";
+                episodes.push({ id: epPath, name: epName, slug: epPath });
             }
 
             if (episodes.length) {
