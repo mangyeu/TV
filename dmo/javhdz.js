@@ -6,7 +6,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.0.5",
+        "version": "1.0.6",
         "baseUrl": "https://javhdz.today",
         "iconUrl": "https://javhdz.today/favicon.ico",
         "isEnabled": true,
@@ -150,6 +150,45 @@ var PluginUtils = {
             .replace(/&#039;/g, "'")
             .replace(/\s+/g, " ")
             .trim();
+    },
+    isAdLink: function (url) {
+        if (!url) return false;
+        var u = String(url).toLowerCase();
+        var adPatterns = [
+            "doubleclick.net",
+            "googlesyndication.com",
+            "googleadservices.com",
+            "adservice.google",
+            "googletagmanager.com",
+            "adnxs.com",
+            "popads.net",
+            "popcash.net",
+            "propellerads.com",
+            "exoclick.com",
+            "juicyads.com",
+            "trafficjunky.com",
+            "hilltopads.com",
+            "clickadu.com",
+            "revcontent.com",
+            "mgid.com",
+            "taboola.com",
+            "outbrain.com",
+            "/ads/",
+            "/adserver",
+            "utm_source=ad",
+            "clickid="
+        ];
+        for (var i = 0; i < adPatterns.length; i++) {
+            if (u.indexOf(adPatterns[i]) !== -1) {
+                return true;
+            }
+        }
+        return false;
+    },
+    sanitizeLink: function (url, fallbackUrl) {
+        if (!url) return fallbackUrl || "";
+        if (this.isAdLink(url)) return "";
+        return url;
     }
 };
 
@@ -193,6 +232,10 @@ function parseListResponse(html) {
             }
         }
 
+        if (PluginUtils.isAdLink(fullUrl)) {
+            continue;
+        }
+
         var slug = fullUrl;
         if (slug && slug.indexOf('/') === 0) slug = slug.substring(1);
 
@@ -204,6 +247,10 @@ function parseListResponse(html) {
             var srcM = imgAttrs.match(/src=["']([^"']+)["']/);
             var dataSrcM = imgAttrs.match(/data-src=["']([^"']+)["']/);
             thumb = (dataSrcM && dataSrcM[1]) ? dataSrcM[1] : (srcM ? srcM[1] : "");
+        }
+
+        if (PluginUtils.isAdLink(thumb)) {
+            thumb = "";
         }
 
         if (slug) {
@@ -350,7 +397,7 @@ function parseMovieDetail(html) {
                 }
             } catch (e) { }
 
-            if (decodedUrl) {
+            if (decodedUrl && !PluginUtils.isAdLink(decodedUrl)) {
                 foundServer = true;
                 servers.push({
                     name: serverName,
@@ -375,15 +422,17 @@ function parseMovieDetail(html) {
                     var endUrl = html.indexOf('"', startUrl);
                     if (endUrl !== -1) {
                         var embedUrl = html.substring(startUrl, endUrl);
-                        servers.push({
-                            name: "Embed Server",
-                            episodes: [{
-                                id: embedUrl,
-                                name: "Full",
-                                slug: "full"
-                            }]
-                        });
-                        foundServer = true;
+                        if (!PluginUtils.isAdLink(embedUrl)) {
+                            servers.push({
+                                name: "Embed Server",
+                                episodes: [{
+                                    id: embedUrl,
+                                    name: "Full",
+                                    slug: "full"
+                                }]
+                            });
+                            foundServer = true;
+                        }
                     }
                 }
             }
@@ -392,7 +441,7 @@ function parseMovieDetail(html) {
         // Ultimate fallback: direct link extraction
         if (!foundServer) {
             var ultimateMatch = html.match(/src=["'](https?:\/\/[a-z0-9A-Z.-]+\/(v|e|embed)\/[^"']+)["']/i);
-            if (ultimateMatch) {
+            if (ultimateMatch && !PluginUtils.isAdLink(ultimateMatch[1])) {
                 servers.push({
                     name: "Default Embed",
                     episodes: [{
@@ -414,7 +463,7 @@ function parseMovieDetail(html) {
         }
 
         var thumbMatch = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/);
-        var thumb = thumbMatch ? thumbMatch[1] : "";
+        var thumb = thumbMatch ? PluginUtils.sanitizeLink(thumbMatch[1], "") : "";
 
         // Status / Code
         var codeMatch = html.match(/Label:\s*<a[^>]*>([\s\S]*?)<\/a>/i);
@@ -451,7 +500,8 @@ function parseMovieDetail(html) {
 
 function parseDetailResponse(html, fallbackUrl) {
     try {
-        var hostUrl = fallbackUrl || "";
+        var safeFallback = PluginUtils.sanitizeLink(fallbackUrl, "");
+        var hostUrl = safeFallback;
 
         var mainPlayerStr = 'id="main-player"';
         var idxMain = html.indexOf(mainPlayerStr);
@@ -462,7 +512,10 @@ function parseDetailResponse(html, fallbackUrl) {
                 var startUrl = idxSrc + srcStr.length;
                 var endUrl = html.indexOf('"', startUrl);
                 if (endUrl !== -1) {
-                    hostUrl = html.substring(startUrl, endUrl);
+                    var candidateUrl = html.substring(startUrl, endUrl);
+                    if (!PluginUtils.isAdLink(candidateUrl)) {
+                        hostUrl = candidateUrl;
+                    }
                 }
             }
         }
@@ -478,16 +531,14 @@ function parseDetailResponse(html, fallbackUrl) {
             embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.m3u8[^'\"]*)['\"]"
         });
     } catch (e) {
-        return JSON.stringify({ url: fallbackUrl || "", headers: {}, subtitles: [] });
+        return JSON.stringify({ url: PluginUtils.sanitizeLink(fallbackUrl, ""), headers: {}, subtitles: [] });
     }
 }
 
 function parseEmbedResponse(html, fallbackUrl) {
-    // If the streaming link is doodstream or streamwish, the app core might handle it
-    // Or if `parseDetailResponse` marked `isEmbed = true`, App's engine intercepts it.
-    // If we need to extract raw mp4/m3u8 from the iframe body, add logic here.
+    var safeUrl = PluginUtils.sanitizeLink(fallbackUrl, "");
     return JSON.stringify({
-        url: fallbackUrl || "",
+        url: safeUrl,
         headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Referer": "https://javhdz.today/"
@@ -507,6 +558,7 @@ function parseCategoriesResponse(html) {
 
         if (linkMatch && nameMatch) {
             var slug = linkMatch[1];
+            if (PluginUtils.isAdLink(slug)) continue;
             if (slug.endsWith('/')) slug = slug.substring(0, slug.length - 1);
             var name = PluginUtils.cleanText(nameMatch[1]);
             categories.push({
