@@ -6,7 +6,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "baseUrl": "https://javhdz.today",
         "iconUrl": "https://javhdz.today/favicon.ico",
         "isEnabled": true,
@@ -189,6 +189,25 @@ var PluginUtils = {
         if (!url) return fallbackUrl || "";
         if (this.isAdLink(url)) return "";
         return url;
+    },
+    prioritizeServers: function (servers, preferredName) {
+        if (!servers || servers.length <= 1) return servers;
+        var target = String(preferredName || "").toLowerCase();
+        var priority = [];
+        var others = [];
+        for (var i = 0; i < servers.length; i++) {
+            var srv = servers[i];
+            var name = (srv && srv.name) ? String(srv.name).toLowerCase() : "";
+            var epUrl = (srv && srv.episodes && srv.episodes[0] && srv.episodes[0].id)
+                ? String(srv.episodes[0].id).toLowerCase()
+                : "";
+            if (name.indexOf(target) !== -1 || epUrl.indexOf(target) !== -1) {
+                priority.push(srv);
+            } else {
+                others.push(srv);
+            }
+        }
+        return priority.concat(others);
     }
 };
 
@@ -461,6 +480,8 @@ function parseMovieDetail(html) {
                 });
             }
         }
+
+        servers = PluginUtils.prioritizeServers(servers, "Mycloudz");
 
         var thumbMatch = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/);
         var thumb = thumbMatch ? PluginUtils.sanitizeLink(thumbMatch[1], "") : "";
