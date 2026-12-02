@@ -1,18 +1,90 @@
 // =============================================================================
-// VAAPP Plugin Complete: JAVHDZ (https://javhdz.today) - Full & Clean
+// VAAPP Plugin Complete: JAVHDZ (https://javhdz.today) - Menu & Stream Synced
 // =============================================================================
 
 var BASE_URL = "https://javhdz.today";
 
 // =============================================================================
-// NHÓM 1: CẤU HÌNH (Config, Menu & Metadata)
+// NHÓM 1: CẤU HÌNH & ĐỒNG BỘ MENU (Menu Safe & Full Schema)
 // =============================================================================
+
+var DEFAULT_CATEGORIES = [
+    { name: "★ All Idols AV", slug: "pornstar" },
+    { name: "Idol: Yua Mikami", slug: "pornstar/yua-mikami" },
+    { name: "Idol: Eimi Fukada", slug: "pornstar/eimi-fukada" },
+    { name: "Idol: Hatano Yui", slug: "pornstar/hatano-yui" },
+    { name: "Idol: Matsumoto Ichika", slug: "pornstar/matsumoto-ichika" },
+    { name: "Idol: Hasumi Kurea", slug: "pornstar/hasumi-kurea" },
+    { name: "Idol: Shinoda Yuu", slug: "pornstar/shinoda-yuu" },
+    { name: "Idol: Mitani Akari", slug: "pornstar/mitani-akari" },
+    { name: "Idol: Kimijima Mio", slug: "pornstar/kimijima-mio" },
+    { name: "Idol: Ai Uehara", slug: "pornstar/uehara-ai" },
+    { name: "Idol: Hitomi Tanaka", slug: "pornstar/hitomi-tanaka" },
+
+    { name: "Latest Updates", slug: "recent" },
+    { name: "Release Date", slug: "releaseday" },
+    { name: "Jav English Sub", slug: "jav-sub" },
+    { name: "Chinese Subtitle", slug: "chinese-subtitle" },
+    { name: "Uncensored", slug: "uncensored-jav" },
+    { name: "Reducing Mosaic", slug: "reducing-mosaic" },
+    { name: "Amateur", slug: "amateur" },
+    { name: "Creampie", slug: "creampie" },
+    { name: "Big Tits", slug: "big-tits" },
+    { name: "Beautiful Girl", slug: "beautiful-girl" },
+    { name: "Married Woman", slug: "married-woman" },
+    { name: "Mature Woman", slug: "mature-woman" },
+    { name: "Cuckold", slug: "cuckold" },
+    { name: "Squirting", slug: "squirting" },
+    { name: "Cosplay", slug: "cosplay" },
+    { name: "Debut Production", slug: "debut-production" },
+    { name: "Solowork", slug: "solowork" },
+    { name: "FC2PPV", slug: "channel/fc2ppv" }
+];
+
+var DEFAULT_HOME_SECTIONS = [
+    { slug: "recent", title: "Jav Uploaded Today", type: "Horizontal", path: "" },
+    { slug: "jav-sub", title: "Jav English Sub", type: "Horizontal", path: "" },
+    { slug: "top-most-searched-jav-movies-on-the-internet", title: "Top Most Searched", type: "Horizontal", path: "" },
+    { slug: "uncensored-jav", title: "Uncensored Leak", type: "Horizontal", path: "" },
+    { slug: "reducing-mosaic", title: "Reducing Mosaic", type: "Horizontal", path: "" },
+    { slug: "beautiful-girl", title: "Beautiful Girl", type: "Horizontal", path: "" },
+    { slug: "big-tits", title: "Big Tits Jav", type: "Horizontal", path: "" },
+    { slug: "creampie", title: "Creampie Jav", type: "Horizontal", path: "" },
+    { slug: "debut-production", title: "Debut Production", type: "Horizontal", path: "" },
+    { slug: "amateur", title: "Amateur Jav", type: "Horizontal", path: "" },
+    { slug: "releaseday", title: "New Release Day", type: "Horizontal", path: "" },
+    { slug: "popular/today", title: "Most View Today", type: "Horizontal", path: "" },
+    { slug: "pornstar", title: "Idols AV (Danh sách diễn viên)", type: "Horizontal", path: "" }
+];
+
+function buildCategoryMenuList(list) {
+    var source = (list && list.length > 0) ? list : DEFAULT_CATEGORIES;
+    var result = [];
+    var seen = {};
+    for (var i = 0; i < source.length; i++) {
+        var item = source[i];
+        if (!item) continue;
+        var slug = String(item.slug || item.id || item.value || "").replace(/^\/+|\/+$/g, "");
+        var name = String(item.name || item.title || "").trim();
+        if (!slug || !name || seen[slug]) continue;
+        seen[slug] = true;
+        result.push({
+            id: slug,
+            name: name,
+            title: name,
+            slug: slug,
+            value: slug,
+            path: "/" + slug + "/"
+        });
+    }
+    return result;
+}
 
 function getManifest() {
     return JSON.stringify({
         "id": "javhdz_today",
         "name": "JAVHDZ",
-        "version": "1.0.7",
+        "version": "1.2.0",
         "baseUrl": BASE_URL,
         "iconUrl": "https://static-images.javhdz.today/apple-icon-180x180.png",
         "isEnabled": true,
@@ -24,82 +96,64 @@ function getManifest() {
 }
 
 function getHomeSections() {
-    return JSON.stringify([
-        { slug: 'recent', title: 'Jav Uploaded Today', type: 'Horizontal', path: '' },
-        { slug: 'jav-sub', title: 'Jav English Sub', type: 'Horizontal', path: '' },
-        { slug: 'top-most-searched-jav-movies-on-the-internet', title: 'Top Most Searched', type: 'Horizontal', path: '' },
-        { slug: 'uncensored-jav', title: 'Uncensored Leak', type: 'Horizontal', path: '' },
-        { slug: 'reducing-mosaic', title: 'Reducing Mosaic', type: 'Horizontal', path: '' },
-        { slug: 'beautiful-girl', title: 'Beautiful Girl', type: 'Horizontal', path: '' },
-        { slug: 'big-tits', title: 'Big Tits Jav', type: 'Horizontal', path: '' },
-        { slug: 'creampie', title: 'Creampie Jav', type: 'Horizontal', path: '' },
-        { slug: 'debut-production', title: 'Debut Production', type: 'Horizontal', path: '' },
-        { slug: 'amateur', title: 'Amateur Jav', type: 'Horizontal', path: '' },
-        { slug: 'releaseday', title: 'New Release Day', type: 'Horizontal', path: '' },
-        { slug: 'popular/today', title: 'Most View Today', type: 'Horizontal', path: '' },
-        { slug: 'pornstar', title: 'Idols AV (Danh sách diễn viên)', type: 'Horizontal', path: '' }
-    ]);
+    var sections = [];
+    for (var i = 0; i < DEFAULT_HOME_SECTIONS.length; i++) {
+        var s = DEFAULT_HOME_SECTIONS[i];
+        sections.push({
+            id: s.slug,
+            slug: s.slug,
+            name: s.title,
+            title: s.title,
+            type: s.type || "Horizontal",
+            path: s.path || ""
+        });
+    }
+    return JSON.stringify(sections);
 }
 
 function getPrimaryCategories() {
-    return JSON.stringify([
-        // Mục Idol AV chính & Top Idols trên web
-        { name: '★ All Idols AV', slug: 'pornstar' },
-        { name: 'Idol: Yua Mikami', slug: 'pornstar/yua-mikami' },
-        { name: 'Idol: Eimi Fukada', slug: 'pornstar/eimi-fukada' },
-        { name: 'Idol: Hatano Yui', slug: 'pornstar/hatano-yui' },
-        { name: 'Idol: Matsumoto Ichika', slug: 'pornstar/matsumoto-ichika' },
-        { name: 'Idol: Hasumi Kurea', slug: 'pornstar/hasumi-kurea' },
-        { name: 'Idol: Shinoda Yuu', slug: 'pornstar/shinoda-yuu' },
-        { name: 'Idol: Mitani Akari', slug: 'pornstar/mitani-akari' },
-        { name: 'Idol: Kimijima Mio', slug: 'pornstar/kimijima-mio' },
-        { name: 'Idol: Ai Uehara', slug: 'pornstar/uehara-ai' },
-        { name: 'Idol: Hitomi Tanaka', slug: 'pornstar/hitomi-tanaka' },
+    return JSON.stringify(buildCategoryMenuList(DEFAULT_CATEGORIES));
+}
 
-        // Các chuyên mục & thể loại chính
-        { name: 'Latest Updates', slug: 'recent' },
-        { name: 'Release Date', slug: 'releaseday' },
-        { name: 'Jav English Sub', slug: 'jav-sub' },
-        { name: 'Chinese Subtitle', slug: 'chinese-subtitle' },
-        { name: 'Uncensored', slug: 'uncensored-jav' },
-        { name: 'Reducing Mosaic', slug: 'reducing-mosaic' },
-        { name: 'Amateur', slug: 'amateur' },
-        { name: 'Creampie', slug: 'creampie' },
-        { name: 'Big Tits', slug: 'big-tits' },
-        { name: 'Beautiful Girl', slug: 'beautiful-girl' },
-        { name: 'Married Woman', slug: 'married-woman' },
-        { name: 'Mature Woman', slug: 'mature-woman' },
-        { name: 'Cuckold', slug: 'cuckold' },
-        { name: 'Squirting', slug: 'squirting' },
-        { name: 'Cosplay', slug: 'cosplay' },
-        { name: 'Debut Production', slug: 'debut-production' },
-        { name: 'Solowork', slug: 'solowork' },
-        { name: 'FC2PPV', slug: 'channel/fc2ppv' }
-    ]);
+function getCategories() {
+    return getPrimaryCategories();
+}
+
+function getMenu() {
+    return getPrimaryCategories();
 }
 
 function getFilterConfig() {
+    var catItems = buildCategoryMenuList(DEFAULT_CATEGORIES);
     return JSON.stringify({
         sort: [
-            { name: 'Mới cập nhật (Recent)', value: 'recent' },
-            { name: 'Xem nhiều nhất (Popular)', value: 'popular' },
-            { name: 'Ngày phát hành (Release Date)', value: 'releaseday' },
-            { name: 'Đánh giá cao (Rated)', value: 'rated' },
-            { name: 'Xem nhiều hôm nay', value: 'popular/today' },
-            { name: 'Xem nhiều tuần này', value: 'popular/week' }
+            { name: "Mới cập nhật (Recent)", value: "recent" },
+            { name: "Xem nhiều nhất (Popular)", value: "popular" },
+            { name: "Ngày phát hành (Release Date)", value: "releaseday" },
+            { name: "Đánh giá cao (Rated)", value: "rated" },
+            { name: "Xem nhiều hôm nay", value: "popular/today" },
+            { name: "Xem nhiều tuần này", value: "popular/week" }
         ],
-        category: []
+        category: catItems,
+        categories: catItems
     });
 }
 
 // =============================================================================
-// NHÓM 2: SINH URL
+// NHÓM 2: SINH URL (Đảm bảo luôn trả về URL hợp lệ để không kẹt request menu)
 // =============================================================================
 
 function getUrlList(slug, filtersJson) {
-    var filters = JSON.parse(filtersJson || "{}");
-    var page = filters.page || 1;
-    var cleanSlug = (slug || "recent").replace(/^\/+|\/+$/g, "");
+    var filters = {};
+    try {
+        filters = JSON.parse(filtersJson || "{}");
+    } catch (e) {
+        filters = {};
+    }
+    var page = parseInt(filters.page, 10) || 1;
+    var rawSlug = filters.category || slug || filters.sort || "recent";
+    var cleanSlug = String(rawSlug).replace(/^https?:\/\/[^\/]+/i, "").replace(/^\/+|\/+$/g, "");
+    if (!cleanSlug) cleanSlug = "recent";
 
     if (page > 1) {
         return BASE_URL + "/" + cleanSlug + "/" + page + "/";
@@ -108,9 +162,14 @@ function getUrlList(slug, filtersJson) {
 }
 
 function getUrlSearch(keyword, filtersJson) {
-    var filters = JSON.parse(filtersJson || "{}");
-    var page = filters.page || 1;
-    var query = encodeURIComponent((keyword || "").trim());
+    var filters = {};
+    try {
+        filters = JSON.parse(filtersJson || "{}");
+    } catch (e) {
+        filters = {};
+    }
+    var page = parseInt(filters.page, 10) || 1;
+    var query = encodeURIComponent(String(keyword || "").trim());
 
     if (page > 1) {
         return BASE_URL + "/search/video/" + page + "/?s=" + query;
@@ -120,10 +179,10 @@ function getUrlSearch(keyword, filtersJson) {
 
 function getUrlDetail(slug) {
     if (!slug) return BASE_URL;
-    if (slug.indexOf("http") === 0) {
+    if (String(slug).indexOf("http") === 0) {
         return slug;
     }
-    var cleanSlug = slug.replace(/^\/+|\/+$/g, "");
+    var cleanSlug = String(slug).replace(/^\/+|\/+$/g, "");
     return BASE_URL + "/" + cleanSlug + "/";
 }
 
@@ -131,8 +190,13 @@ function getUrlCategories() {
     return BASE_URL + "/categories/";
 }
 
-function getUrlCountries() { return ""; }
-function getUrlYears() { return ""; }
+function getUrlCountries() {
+    return BASE_URL + "/categories/";
+}
+
+function getUrlYears() {
+    return BASE_URL + "/releaseday/";
+}
 
 // =============================================================================
 // NHÓM 3: HỖ TRỢ, CHẶN QUẢNG CÁO & TRÍCH XUẤT LUỒNG / SERVER
@@ -169,7 +233,7 @@ function cleanHtmlText(str) {
 
 function normalizeUrl(url) {
     if (!url) return "";
-    url = url.trim().replace(/\\\//g, "/").replace(/&amp;/g, "&");
+    url = String(url).trim().replace(/\\\//g, "/").replace(/&amp;/g, "&");
     if (!url || url.indexOf("javascript:") === 0 || url === "#") return "";
     if (url.indexOf("//") === 0) return "https:" + url;
     if (url.indexOf("/") === 0) return BASE_URL + url;
@@ -675,51 +739,13 @@ function parseEmbedResponse(html, sourceUrl) {
 
 function parseCategoriesResponse(html) {
     try {
-        var cleanHtml = stripAdsHtml(html);
-        var list = [];
-        var seen = {};
-        var regex = /<a[^>]*href="(?:https?:\/\/[^\/]+)?\/([a-z0-9-]+)\/"[^>]*>([\s\S]*?)<\/a>/gi;
-        var match;
-        var ignore = ["recent", "popular", "releaseday", "rated", "categories", "pornstar", "channels", "calendar", "news", "photo"];
-
-        while ((match = regex.exec(cleanHtml)) !== null) {
-            var slug = match[1];
-            var name = cleanHtmlText(match[2]);
-            if (slug && name && name.length < 40 && !seen[slug] && ignore.indexOf(slug) === -1) {
-                seen[slug] = true;
-                list.push({ name: name, slug: slug });
-            }
-        }
-        return JSON.stringify(list);
-    } catch (e) {
-        return "[]";
-    }
-}
-
-function parseCountriesResponse(html) { return "[]"; }
-function parseYearsResponse(html) { return "[]"; }
-// =============================================================================
-// BỔ SUNG TƯƠNG THÍCH MENU / CATEGORIES CHO ỨNG DỤNG
-// =============================================================================
-
-function getCategories() {
-    return getPrimaryCategories();
-}
-
-function getMenu() {
-    return getPrimaryCategories();
-}
-
-function parseCategoriesResponse(html) {
-    try {
-        var fallbackList = JSON.parse(getPrimaryCategories() || "[]");
+        var fallbackList = buildCategoryMenuList(DEFAULT_CATEGORIES);
         if (!html) return JSON.stringify(fallbackList);
 
-        var cleanHtml = typeof stripAdsHtml === "function" ? stripAdsHtml(html) : html;
-        var list = [];
+        var cleanHtml = stripAdsHtml(html);
+        var parsed = [];
         var seen = {};
 
-        // Bắt các link chuyên mục / thể loại / idol / kênh
         var regex = /<a[^>]*href="(?:https?:\/\/[^\/]+)?\/((?:pornstar|channel)\/[a-z0-9-]+|[a-z0-9-]+)\/?"[^>]*>([\s\S]*?)<\/a>/gi;
         var match;
         var ignore = [
@@ -730,29 +756,37 @@ function parseCategoriesResponse(html) {
 
         while ((match = regex.exec(cleanHtml)) !== null) {
             var slug = (match[1] || "").replace(/^\/+|\/+$/g, "");
-            var name = typeof cleanHtmlText === "function" ? cleanHtmlText(match[2]) : (match[2] || "").trim();
+            var name = cleanHtmlText(match[2]);
 
             if (!slug || !name || name.length > 60) continue;
             if (slug.indexOf("/") === -1 && ignore.indexOf(slug) !== -1) continue;
             if (seen[slug]) continue;
 
             seen[slug] = true;
-            list.push({
+            parsed.push({
+                id: slug,
                 name: name,
                 title: name,
                 slug: slug,
+                value: slug,
                 path: "/" + slug + "/"
             });
         }
 
-        // Nếu bóc từ trang /categories/ ra quá ít hoặc rỗng thì dùng danh sách chuẩn có sẵn
-        if (list.length < 5) {
+        if (parsed.length < 5) {
             return JSON.stringify(fallbackList);
         }
 
-        return JSON.stringify(list);
+        return JSON.stringify(parsed);
     } catch (e) {
-        return getPrimaryCategories();
+        return JSON.stringify(buildCategoryMenuList(DEFAULT_CATEGORIES));
     }
 }
 
+function parseCountriesResponse(html) {
+    return "[]";
+}
+
+function parseYearsResponse(html) {
+    return "[]";
+}
