@@ -11,8 +11,8 @@ var BASE_URL = "https://javhdz.today";
 function getManifest() {
     return JSON.stringify({
         "id": "javhdz_today",
-        "name": "JAVHDZ",
-        "version": "1.0.7",
+        "name": "JAVHD",
+        "version": "1.0.1",
         "baseUrl": BASE_URL,
         "iconUrl": "https://static-images.javhdz.today/apple-icon-180x180.png",
         "isEnabled": true,
