@@ -12,7 +12,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhdz_today",
         "name": "JAVHDZ",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "baseUrl": BASE_URL,
         "iconUrl": "https://static-images.javhdz.today/apple-icon-180x180.png",
         "isEnabled": true,
@@ -698,3 +698,61 @@ function parseCategoriesResponse(html) {
 
 function parseCountriesResponse(html) { return "[]"; }
 function parseYearsResponse(html) { return "[]"; }
+// =============================================================================
+// BỔ SUNG TƯƠNG THÍCH MENU / CATEGORIES CHO ỨNG DỤNG
+// =============================================================================
+
+function getCategories() {
+    return getPrimaryCategories();
+}
+
+function getMenu() {
+    return getPrimaryCategories();
+}
+
+function parseCategoriesResponse(html) {
+    try {
+        var fallbackList = JSON.parse(getPrimaryCategories() || "[]");
+        if (!html) return JSON.stringify(fallbackList);
+
+        var cleanHtml = typeof stripAdsHtml === "function" ? stripAdsHtml(html) : html;
+        var list = [];
+        var seen = {};
+
+        // Bắt các link chuyên mục / thể loại / idol / kênh
+        var regex = /<a[^>]*href="(?:https?:\/\/[^\/]+)?\/((?:pornstar|channel)\/[a-z0-9-]+|[a-z0-9-]+)\/?"[^>]*>([\s\S]*?)<\/a>/gi;
+        var match;
+        var ignore = [
+            "recent", "popular", "releaseday", "rated", "categories",
+            "channels", "calendar", "news", "photo", "search",
+            "user", "login", "signup", "playlists", "request"
+        ];
+
+        while ((match = regex.exec(cleanHtml)) !== null) {
+            var slug = (match[1] || "").replace(/^\/+|\/+$/g, "");
+            var name = typeof cleanHtmlText === "function" ? cleanHtmlText(match[2]) : (match[2] || "").trim();
+
+            if (!slug || !name || name.length > 60) continue;
+            if (slug.indexOf("/") === -1 && ignore.indexOf(slug) !== -1) continue;
+            if (seen[slug]) continue;
+
+            seen[slug] = true;
+            list.push({
+                name: name,
+                title: name,
+                slug: slug,
+                path: "/" + slug + "/"
+            });
+        }
+
+        // Nếu bóc từ trang /categories/ ra quá ít hoặc rỗng thì dùng danh sách chuẩn có sẵn
+        if (list.length < 5) {
+            return JSON.stringify(fallbackList);
+        }
+
+        return JSON.stringify(list);
+    } catch (e) {
+        return getPrimaryCategories();
+    }
+}
+
