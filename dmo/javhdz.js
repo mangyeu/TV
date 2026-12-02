@@ -6,7 +6,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "baseUrl": "https://javhdz.today",
         "iconUrl": "https://javhdz.today/favicon.ico",
         "isEnabled": true,
@@ -151,6 +151,47 @@ var PluginUtils = {
             .replace(/\s+/g, " ")
             .trim();
     },
+    normalizeUrl: function (url) {
+        if (!url) return "";
+        var u = String(url).trim().replace(/&amp;/g, "&");
+        if (!u || u.indexOf("data:image") === 0) return "";
+        if (u.indexOf("//") === 0) return "https:" + u;
+        if (u.indexOf("http://") === 0 || u.indexOf("https://") === 0) return u;
+        if (u.indexOf("/") === 0) return "https://javhdz.today" + u;
+        return "https://javhdz.today/" + u;
+    },
+    extractImageFromHtml: function (html) {
+        if (!html) return "";
+        var imgTags = html.match(/<img\b[^>]*>/gi) || [];
+        var attrsList = ["data-src", "data-original", "data-lazy-src", "data-lazy", "data-bg", "src", "data-srcset", "srcset"];
+
+        for (var i = 0; i < imgTags.length; i++) {
+            var tag = imgTags[i];
+            for (var a = 0; a < attrsList.length; a++) {
+                var attr = attrsList[a];
+                var re = new RegExp("\\b" + attr + "\\s*=\\s*[\"']([^\"']+)[\"']", "i");
+                var m = tag.match(re);
+                if (m && m[1]) {
+                    var val = m[1].trim();
+                    if (attr.indexOf("srcset") !== -1) {
+                        val = val.split(",")[0].trim().split(/\s+/)[0];
+                    }
+                    var norm = this.normalizeUrl(val);
+                    if (norm && !this.isAdLink(norm) && norm.indexOf("blank") === -1 && norm.indexOf("placeholder") === -1) {
+                        return norm;
+                    }
+                }
+            }
+        }
+
+        // Fallback: ảnh nền inline style hoặc data-poster trên thẻ bao quanh
+        var styleMatch = html.match(/(?:data-poster|poster|data-background|background-image)\s*[:=]\s*["']?url?\(["']?([^"')\s]+)["']?\)?/i);
+        if (styleMatch && styleMatch[1]) {
+            var bgNorm = this.normalizeUrl(styleMatch[1]);
+            if (bgNorm && !this.isAdLink(bgNorm)) return bgNorm;
+        }
+        return "";
+    },
     isAdLink: function (url) {
         if (!url) return false;
         var u = String(url).toLowerCase();
@@ -173,8 +214,13 @@ var PluginUtils = {
             "mgid.com",
             "taboola.com",
             "outbrain.com",
+            "tsyndicate.com",
+            "adtng.com",
+            "bidgear.com",
             "/ads/",
             "/adserver",
+            "preroll",
+            "vast",
             "utm_source=ad",
             "clickid="
         ];
@@ -186,9 +232,10 @@ var PluginUtils = {
         return false;
     },
     sanitizeLink: function (url, fallbackUrl) {
-        if (!url) return fallbackUrl || "";
-        if (this.isAdLink(url)) return "";
-        return url;
+        if (!url) return fallbackUrl ? this.normalizeUrl(fallbackUrl) : "";
+        var norm = this.normalizeUrl(url);
+        if (!norm || this.isAdLink(norm)) return "";
+        return norm;
     },
     prioritizeServers: function (servers, preferredName) {
         if (!servers || servers.length <= 1) return servers;
@@ -251,29 +298,32 @@ function parseListResponse(html) {
             }
         }
 
+        if (!fullUrl) {
+            var anyLink = itemHtml.match(/<a[^>]*href=["']([^"']+)["'][^>]*>/);
+            if (anyLink) fullUrl = anyLink[1];
+        }
+
         if (PluginUtils.isAdLink(fullUrl)) {
             continue;
         }
 
         var slug = fullUrl;
+        if (slug && slug.indexOf('https://javhdz.today/') === 0) {
+            slug = slug.substring('https://javhdz.today/'.length);
+        } else if (slug && slug.indexOf('http://javhdz.today/') === 0) {
+            slug = slug.substring('http://javhdz.today/'.length);
+        }
         if (slug && slug.indexOf('/') === 0) slug = slug.substring(1);
 
-        var thumb = "";
-        var imgRegex = /<img([^>]+)>/;
-        var imgMatch = itemHtml.match(imgRegex);
-        if (imgMatch) {
-            var imgAttrs = imgMatch[1];
-            var srcM = imgAttrs.match(/src=["']([^"']+)["']/);
-            var dataSrcM = imgAttrs.match(/data-src=["']([^"']+)["']/);
-            thumb = (dataSrcM && dataSrcM[1]) ? dataSrcM[1] : (srcM ? srcM[1] : "");
-        }
-
-        if (PluginUtils.isAdLink(thumb)) {
-            thumb = "";
-        }
+        var thumb = PluginUtils.extractImageFromHtml(itemHtml);
 
         if (slug) {
             var rawTitle = PluginUtils.cleanText(title);
+            if (!rawTitle) {
+                var tMatch = itemHtml.match(/<a[^>]*class=["'][^"']*title[^"']*["'][^>]*>([\s\S]*?)<\/a>/i)
+                    || itemHtml.match(/<span[^>]*class=["'][^"']*title[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
+                if (tMatch) rawTitle = PluginUtils.cleanText(tMatch[1]);
+            }
 
             // Extract labels
             var durationMatch = itemHtml.match(/<span[^>]*class=["']video-overlay badge transparent["'][^>]*>([\s\S]*?)<\/span>/);
@@ -299,6 +349,9 @@ function parseListResponse(html) {
                     episode_current: labelText,
                     lang: "Vietsub"
                 };
+            } else if (!moviesMap[slug].posterUrl && thumb) {
+                moviesMap[slug].posterUrl = thumb;
+                moviesMap[slug].backdropUrl = thumb;
             }
         }
     }
@@ -421,7 +474,7 @@ function parseMovieDetail(html) {
                 servers.push({
                     name: serverName,
                     episodes: [{
-                        id: decodedUrl,
+                        id: PluginUtils.normalizeUrl(decodedUrl),
                         name: "Full",
                         slug: "full"
                     }]
@@ -445,7 +498,7 @@ function parseMovieDetail(html) {
                             servers.push({
                                 name: "Embed Server",
                                 episodes: [{
-                                    id: embedUrl,
+                                    id: PluginUtils.normalizeUrl(embedUrl),
                                     name: "Full",
                                     slug: "full"
                                 }]
@@ -464,7 +517,7 @@ function parseMovieDetail(html) {
                 servers.push({
                     name: "Default Embed",
                     episodes: [{
-                        id: ultimateMatch[1],
+                        id: PluginUtils.normalizeUrl(ultimateMatch[1]),
                         name: "Full",
                         slug: "full"
                     }]
@@ -483,8 +536,12 @@ function parseMovieDetail(html) {
 
         servers = PluginUtils.prioritizeServers(servers, "Mycloudz");
 
-        var thumbMatch = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/);
+        var thumbMatch = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i)
+            || html.match(/<meta[^>]*name=["']twitter:image["'][^>]*content=["']([^"']+)["']/i);
         var thumb = thumbMatch ? PluginUtils.sanitizeLink(thumbMatch[1], "") : "";
+        if (!thumb) {
+            thumb = PluginUtils.extractImageFromHtml(html);
+        }
 
         // Status / Code
         var codeMatch = html.match(/Label:\s*<a[^>]*>([\s\S]*?)<\/a>/i);
@@ -535,7 +592,7 @@ function parseDetailResponse(html, fallbackUrl) {
                 if (endUrl !== -1) {
                     var candidateUrl = html.substring(startUrl, endUrl);
                     if (!PluginUtils.isAdLink(candidateUrl)) {
-                        hostUrl = candidateUrl;
+                        hostUrl = PluginUtils.normalizeUrl(candidateUrl);
                     }
                 }
             }
@@ -558,6 +615,39 @@ function parseDetailResponse(html, fallbackUrl) {
 
 function parseEmbedResponse(html, fallbackUrl) {
     var safeUrl = PluginUtils.sanitizeLink(fallbackUrl, "");
+    var content = html || "";
+
+    var streamRegex = /['"](https?:\/\/[^'"\s]+\.(?:m3u8|mp4)(?:\?[^'"\s]*)?)['"]/gi;
+    var match;
+    var cleanStream = "";
+
+    while ((match = streamRegex.exec(content)) !== null) {
+        var candidate = PluginUtils.normalizeUrl(match[1]);
+        var lower = candidate.toLowerCase();
+        if (
+            candidate &&
+            !PluginUtils.isAdLink(candidate) &&
+            lower.indexOf("vast") === -1 &&
+            lower.indexOf("preroll") === -1 &&
+            lower.indexOf("ads") === -1
+        ) {
+            cleanStream = candidate;
+            break;
+        }
+    }
+
+    if (cleanStream) {
+        return JSON.stringify({
+            url: cleanStream,
+            headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "Referer": safeUrl || "https://javhdz.today/"
+            },
+            subtitles: [],
+            isEmbed: false
+        });
+    }
+
     return JSON.stringify({
         url: safeUrl,
         headers: {
@@ -565,7 +655,7 @@ function parseEmbedResponse(html, fallbackUrl) {
             "Referer": "https://javhdz.today/"
         },
         subtitles: [],
-        isEmbed: false
+        isEmbed: true
     });
 }
 
