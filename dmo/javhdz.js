@@ -6,7 +6,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "baseUrl": "https://javhdz.today",
         "iconUrl": "https://javhdz.today/favicon.ico",
         "isEnabled": true,
@@ -184,7 +184,6 @@ var PluginUtils = {
             }
         }
 
-        // Fallback: ảnh nền inline style hoặc data-poster trên thẻ bao quanh
         var styleMatch = html.match(/(?:data-poster|poster|data-background|background-image)\s*[:=]\s*["']?url?\(["']?([^"')\s]+)["']?\)?/i);
         if (styleMatch && styleMatch[1]) {
             var bgNorm = this.normalizeUrl(styleMatch[1]);
@@ -217,6 +216,7 @@ var PluginUtils = {
             "tsyndicate.com",
             "adtng.com",
             "bidgear.com",
+            "imasdk.googleapis.com",
             "/ads/",
             "/adserver",
             "preroll",
@@ -234,7 +234,7 @@ var PluginUtils = {
     sanitizeLink: function (url, fallbackUrl) {
         if (!url) return fallbackUrl ? this.normalizeUrl(fallbackUrl) : "";
         var norm = this.normalizeUrl(url);
-        if (!norm || this.isAdLink(norm)) return "";
+        if (!norm || this.isAdLink(norm)) return fallbackUrl ? this.normalizeUrl(fallbackUrl) : "";
         return norm;
     },
     prioritizeServers: function (servers, preferredName) {
@@ -255,6 +255,18 @@ var PluginUtils = {
             }
         }
         return priority.concat(others);
+    },
+    formatServerListSummary: function (servers) {
+        if (!servers || !servers.length) return "";
+        var names = [];
+        for (var i = 0; i < servers.length; i++) {
+            var n = servers[i] && servers[i].name ? PluginUtils.cleanText(servers[i].name) : "";
+            var hasLink = servers[i] && servers[i].episodes && servers[i].episodes[0] && servers[i].episodes[0].id;
+            if (n && hasLink) {
+                names.push((i === 0 ? "★ " : "") + n);
+            }
+        }
+        return names.length ? ("Servers (" + names.length + "): " + names.join(" | ")) : "";
     }
 };
 
@@ -325,7 +337,6 @@ function parseListResponse(html) {
                 if (tMatch) rawTitle = PluginUtils.cleanText(tMatch[1]);
             }
 
-            // Extract labels
             var durationMatch = itemHtml.match(/<span[^>]*class=["']video-overlay badge transparent["'][^>]*>([\s\S]*?)<\/span>/);
             var duration = durationMatch ? PluginUtils.cleanText(durationMatch[1]) : "";
 
@@ -363,7 +374,6 @@ function parseListResponse(html) {
         }
     }
 
-    // Parse pagination: links are path-based like /recent/2/, /recent/11640/
     var totalPages = 1;
     var currentPage = 1;
 
@@ -377,14 +387,12 @@ function parseListResponse(html) {
     }
 
     if (pagNav) {
-        // Find current page from active li
         var activeMatch = pagNav.match(/<li[^>]*class="[^"]*active[^"]*"[^>]*>\s*<a[^>]*>(\d+)<\/a>/i)
             || pagNav.match(/<li[^>]*class="[^"]*active[^"]*"[^>]*>\s*<span[^>]*>(\d+)<\/span>/i);
         if (activeMatch) {
             currentPage = parseInt(activeMatch[1]) || 1;
         }
 
-        // Find all page numbers from links: href="/slug/N/" hoặc ?page=N
         var pageLinks = pagNav.match(/href="[^"]*\/(\d+)\/?[^"]*"/g);
         if (pageLinks) {
             for (var j = 0; j < pageLinks.length; j++) {
@@ -408,7 +416,6 @@ function parseListResponse(html) {
         }
     }
 
-    // Fallback: try ?page=N format
     if (totalPages <= 1) {
         var queryPages = paginationSrc.match(/(?:[?&]|&amp;)page=(\d+)/g);
         if (queryPages) {
@@ -454,7 +461,7 @@ function parseMovieDetail(html) {
 
         while ((serverMatch = serverRegex.exec(html)) !== null) {
             var b64url = serverMatch[1];
-            var serverName = serverMatch[2];
+            var serverName = PluginUtils.cleanText(serverMatch[2]) || "Server";
             var decodedUrl = "";
             try {
                 if (typeof atob === 'function') {
@@ -482,7 +489,6 @@ function parseMovieDetail(html) {
             }
         }
 
-        // Fallback using the simple indexOf main-player
         if (!foundServer) {
             var mainPlayerStr = 'id="main-player"';
             var idxMain = html.indexOf(mainPlayerStr);
@@ -510,7 +516,6 @@ function parseMovieDetail(html) {
             }
         }
 
-        // Ultimate fallback: direct link extraction
         if (!foundServer) {
             var ultimateMatch = html.match(/src=["'](https?:\/\/[a-z0-9A-Z.-]+\/(v|e|embed)\/[^"']+)["']/i);
             if (ultimateMatch && !PluginUtils.isAdLink(ultimateMatch[1])) {
@@ -536,6 +541,11 @@ function parseMovieDetail(html) {
 
         servers = PluginUtils.prioritizeServers(servers, "Mycloudz");
 
+        var serverSummary = PluginUtils.formatServerListSummary(servers);
+        var fullDescription = serverSummary
+            ? (serverSummary + (description ? "\n\n" + description : ""))
+            : description;
+
         var thumbMatch = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i)
             || html.match(/<meta[^>]*name=["']twitter:image["'][^>]*content=["']([^"']+)["']/i);
         var thumb = thumbMatch ? PluginUtils.sanitizeLink(thumbMatch[1], "") : "";
@@ -543,7 +553,6 @@ function parseMovieDetail(html) {
             thumb = PluginUtils.extractImageFromHtml(html);
         }
 
-        // Status / Code
         var codeMatch = html.match(/Label:\s*<a[^>]*>([\s\S]*?)<\/a>/i);
         var code = codeMatch ? codeMatch[1].replace(/<[^>]+>/g, '').trim() : "Full";
 
@@ -559,7 +568,7 @@ function parseMovieDetail(html) {
             title: title.replace(/<[^>]+>/g, '').trim(),
             posterUrl: thumb,
             backdropUrl: thumb,
-            description: description,
+            description: fullDescription,
             servers: servers,
             quality: "HD",
             lang: "Vietsub",
@@ -606,7 +615,7 @@ function parseDetailResponse(html, fallbackUrl) {
             },
             subtitles: [],
             isEmbed: true,
-            embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.m3u8[^'\"]*)['\"]"
+            embedRegex: "['\"](https?:\\/\\/(?!.*(?:vast|preroll|ads|doubleclick|googlesyndication))[^\\s'\"]+\\.m3u8[^'\"]*)['\"]"
         });
     } catch (e) {
         return JSON.stringify({ url: PluginUtils.sanitizeLink(fallbackUrl, ""), headers: {}, subtitles: [] });
@@ -629,7 +638,8 @@ function parseEmbedResponse(html, fallbackUrl) {
             !PluginUtils.isAdLink(candidate) &&
             lower.indexOf("vast") === -1 &&
             lower.indexOf("preroll") === -1 &&
-            lower.indexOf("ads") === -1
+            lower.indexOf("ads") === -1 &&
+            lower.indexOf("skip") === -1
         ) {
             cleanStream = candidate;
             break;
