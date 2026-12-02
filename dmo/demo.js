@@ -1,10 +1,10 @@
 // =============================================================================
-// VAAPP Plugin: 123AV (https://123av.lol) — Bản hoàn chỉnh ES5 (embedtoexoplay)
+// VAAPP Plugin: 123AV (https://123av.lol) — Bản hoàn chỉnh ES5 (Ưu tiên HD/Master)
 // =============================================================================
 
 var BASE_URL = "https://123av.lol";
 var DEFAULT_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-var DEFAULT_EMBED_REGEX = "['\"](https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]";
+var DEFAULT_EMBED_REGEX = "['\"](https?:\\/\\/[^\\s'\"]+(?:master|index|playlist|1080p?|720p?)[^\\s'\"]*\\.m3u8[^'\"]*|https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]";
 
 // =============================================================================
 // NHÓM 1: CẤU HÌNH (Config & Metadata)
@@ -14,7 +14,7 @@ function getManifest() {
   return JSON.stringify({
     "id": "123av_lol",
     "name": "123AV",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "baseUrl": BASE_URL,
     "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png",
     "isEnabled": true,
@@ -486,6 +486,39 @@ function expandPackedScripts(html) {
     });
 }
 
+function scoreMediaCandidate(url) {
+  var lower = String(url || "").toLowerCase();
+  var score = 0;
+
+  if (
+    lower.indexOf("master.m3u8") !== -1 ||
+    lower.indexOf("playlist.m3u8") !== -1 ||
+    lower.indexOf("index.m3u8") !== -1
+  ) {
+    score += 120;
+  } else if (lower.indexOf("master") !== -1 || lower.indexOf("playlist") !== -1) {
+    score += 95;
+  }
+
+  if (lower.indexOf("2160") !== -1 || lower.indexOf("4k") !== -1) {
+    score += 110;
+  } else if (lower.indexOf("1080") !== -1) {
+    score += 90;
+  } else if (lower.indexOf("720") !== -1) {
+    score += 70;
+  } else if (lower.indexOf("480") !== -1) {
+    score += 30;
+  } else if (lower.indexOf("360") !== -1 || lower.indexOf("240") !== -1) {
+    score += 10;
+  }
+
+  if (lower.indexOf("preview") !== -1 || lower.indexOf("sample") !== -1 || lower.indexOf("thumb") !== -1) {
+    score -= 100;
+  }
+
+  return score;
+}
+
 function findMediaByExt(sourceText, extPattern, refererUrl) {
   var patterns = [
     new RegExp('(?:file|source|src|url|hls|mp4|stream|link|data-src|data-url)\\s*[:=]\\s*["\']([^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi"),
@@ -509,19 +542,18 @@ function findMediaByExt(sourceText, extPattern, refererUrl) {
 
   if (candidates.length === 0) return "";
 
-  for (var i = 0; i < candidates.length; i++) {
-    var cLower = candidates[i].toLowerCase();
-    if (
-      cLower.indexOf("master.m3u8") !== -1 ||
-      cLower.indexOf("index.m3u8") !== -1 ||
-      cLower.indexOf("playlist.m3u8") !== -1 ||
-      cLower.indexOf("1080") !== -1
-    ) {
-      return candidates[i];
+  var bestUrl = candidates[0];
+  var bestScore = scoreMediaCandidate(candidates[0]);
+
+  for (var i = 1; i < candidates.length; i++) {
+    var curScore = scoreMediaCandidate(candidates[i]);
+    if (curScore > bestScore) {
+      bestScore = curScore;
+      bestUrl = candidates[i];
     }
   }
 
-  return candidates[0];
+  return bestUrl;
 }
 
 function findBestIframeUrl(html, refererUrl) {
@@ -579,7 +611,6 @@ function extractPxConfigFromHtml(html, sourceUrl) {
   };
 }
 
-// Hook giải mã __PX.d bằng __PK (cập nhật logic cụ thể từ px.js khi có)
 function decodePxPayload(pxObj, pkValue) {
   if (!pxObj || !pxObj.d) return "";
   var rawD = String(pxObj.d);
