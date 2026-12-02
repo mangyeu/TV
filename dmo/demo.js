@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin: 123AV (https://123av.lol) — Bản hoàn chỉnh (ES5)
+// VAAPP Plugin: 123AV (https://123av.lol) — Bản nâng cao bắt stream & embed
 // =============================================================================
 
 var BASE_URL = "https://123av.lol";
@@ -12,7 +12,7 @@ function getManifest() {
   return JSON.stringify({
     "id": "123av_lol",
     "name": "123AV",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "baseUrl": BASE_URL,
     "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png",
     "isEnabled": true,
@@ -254,9 +254,13 @@ function parseMovieDetail(html) {
       }
     }
 
-    var embedMatch = html.match(/<div[^>]*class="pemutar"[^>]*>[\s\S]*?<iframe[^>]*src="([^"]+)"/i) ||
-      html.match(/<meta[^>]*property="og:video:url"[^>]*content="([^"]+)"/i);
-    var embedUrl = embedMatch ? resolveStreamUrl(embedMatch[1], BASE_URL + "/") : "";
+    var embedUrl = findBestIframeUrl(html, BASE_URL + "/");
+    if (!embedUrl) {
+      var ogVideo = html.match(/<meta[^>]*property="og:video(?::url)?"[^>]*content=["']([^"']+)["']/i);
+      if (ogVideo) {
+        embedUrl = resolveStreamUrl(ogVideo[1], BASE_URL + "/");
+      }
+    }
 
     var episodes = [];
     if (embedUrl) {
@@ -275,7 +279,7 @@ function parseMovieDetail(html) {
       description: description,
       servers: [
         {
-          name: "Server 1 (Putarin)",
+          name: "Server 1",
           episodes: episodes
         }
       ],
@@ -303,7 +307,7 @@ function parseMovieDetail(html) {
 
 function isAdUrl(url) {
   if (!url) return true;
-  var lower = url.toLowerCase();
+  var lower = String(url).toLowerCase();
 
   if (
     lower.indexOf("javascript:") === 0 ||
@@ -414,6 +418,29 @@ function decodeBase64Es5(input) {
   }
 }
 
+function joinConcatenatedStrings(text) {
+  if (!text) return "";
+  var pieces = [];
+  var concatRegex = /["']([^"'\r\n]{2,})["']\s*\+/g;
+  var m;
+  var current = "";
+
+  while ((m = concatRegex.exec(text)) !== null) {
+    current += m[1];
+  }
+  if (current) {
+    pieces.push(current);
+  }
+
+  var atobRegex = /atob\s*\(\s*["']([A-Za-z0-9+\/_=-]{8,})["']\s*\)/g;
+  while ((m = atobRegex.exec(text)) !== null) {
+    var dec = decodeBase64Es5(m[1].replace(/-/g, "+").replace(/_/g, "/"));
+    if (dec) pieces.push(dec);
+  }
+
+  return pieces.join("\n");
+}
+
 function decodeEscapedStrings(text) {
   if (!text) return "";
   var out = String(text);
@@ -426,13 +453,24 @@ function decodeEscapedStrings(text) {
     return String.fromCharCode(parseInt(uhex, 16));
   });
 
+  var joined = joinConcatenatedStrings(out);
+  if (joined) {
+    out += "\n" + joined;
+  }
+
   var b64Regex = /["']([A-Za-z0-9+\/_-]{24,}={0,2})["']/g;
   var m;
   var decodedParts = [];
   while ((m = b64Regex.exec(out)) !== null) {
     var normalized = m[1].replace(/-/g, "+").replace(/_/g, "/");
     var decoded = decodeBase64Es5(normalized);
-    if (decoded && (decoded.indexOf("http") !== -1 || decoded.indexOf(".m3u8") !== -1 || decoded.indexOf(".mp4") !== -1)) {
+    if (
+      decoded &&
+      (decoded.indexOf("http") !== -1 ||
+        decoded.indexOf(".m3u8") !== -1 ||
+        decoded.indexOf(".mp4") !== -1 ||
+        decoded.indexOf("embed") !== -1)
+    ) {
       decodedParts.push(decoded);
     }
   }
@@ -501,7 +539,7 @@ function expandPackedScripts(html) {
 
 function findMediaByExt(sourceText, extPattern, refererUrl) {
   var patterns = [
-    new RegExp('(?:file|source|src|url|hls|mp4|stream|link)\\s*[:=]\\s*["\']([^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi"),
+    new RegExp('(?:file|source|src|url|hls|mp4|stream|link|data-src|data-url)\\s*[:=]\\s*["\']([^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi"),
     new RegExp('["\']((?:https?:\\/\\/|\\/\\/|\\/)[^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi")
   ];
 
@@ -524,7 +562,12 @@ function findMediaByExt(sourceText, extPattern, refererUrl) {
 
   for (var i = 0; i < candidates.length; i++) {
     var cLower = candidates[i].toLowerCase();
-    if (cLower.indexOf("master.m3u8") !== -1 || cLower.indexOf("index.m3u8") !== -1 || cLower.indexOf("1080") !== -1) {
+    if (
+      cLower.indexOf("master.m3u8") !== -1 ||
+      cLower.indexOf("index.m3u8") !== -1 ||
+      cLower.indexOf("playlist.m3u8") !== -1 ||
+      cLower.indexOf("1080") !== -1
+    ) {
       return candidates[i];
     }
   }
@@ -533,21 +576,28 @@ function findMediaByExt(sourceText, extPattern, refererUrl) {
 }
 
 function findBestIframeUrl(html, refererUrl) {
-  var iframeRegex = /<iframe[^>]+(?:src|data-src)=["']([^"']+)["'][^>]*>/gi;
-  var match;
-  while ((match = iframeRegex.exec(html)) !== null) {
-    var resolved = resolveStreamUrl(match[1], refererUrl);
-    if (resolved && resolved !== refererUrl) {
-      return resolved;
+  var patterns = [
+    /<iframe[^>]+(?:src|data-src|data-lazy-src)=["']([^"']+)["'][^>]*>/gi,
+    /(?:data-embed|data-url|data-src|embedUrl|iframeSrc)\s*[:=]\s*["']([^"']+)["']/gi
+  ];
+
+  for (var p = 0; p < patterns.length; p++) {
+    var regex = patterns[p];
+    var match;
+    while ((match = regex.exec(html)) !== null) {
+      var resolved = resolveStreamUrl(match[1], refererUrl);
+      if (resolved && resolved !== refererUrl) {
+        return resolved;
+      }
     }
   }
   return "";
 }
 
-function extractStreamFromPlayerHtml(html, refererUrl) {
-  var cleanReferer = (!refererUrl || isAdUrl(refererUrl)) ? "https://putarin.xyz/" : refererUrl;
+function extractStreamFromPlayerHtml(html, refererUrl, allowEmbedFallback) {
+  var cleanReferer = (!refererUrl || isAdUrl(refererUrl)) ? (BASE_URL + "/") : refererUrl;
   var originMatch = String(cleanReferer).match(/^(https?:\/\/[^\/]+)/i);
-  var origin = originMatch ? originMatch[1] : "https://putarin.xyz";
+  var origin = originMatch ? originMatch[1] : BASE_URL;
 
   var searchableHtml = expandPackedScripts(html || "");
 
@@ -592,6 +642,17 @@ function extractStreamFromPlayerHtml(html, refererUrl) {
     });
   }
 
+  if (allowEmbedFallback && cleanReferer && cleanReferer.indexOf("http") === 0 && !isAdUrl(cleanReferer)) {
+    return JSON.stringify({
+      url: cleanReferer,
+      isEmbed: true,
+      headers: {
+        "Referer": BASE_URL + "/",
+        "Origin": BASE_URL
+      }
+    });
+  }
+
   return JSON.stringify({
     url: "",
     isEmbed: false,
@@ -623,11 +684,11 @@ function parseDetailResponse(html) {
     });
   }
 
-  return extractStreamFromPlayerHtml(srcHtml, "https://putarin.xyz/");
+  return extractStreamFromPlayerHtml(srcHtml, BASE_URL + "/", false);
 }
 
 function parseEmbedResponse(html, sourceUrl) {
-  return extractStreamFromPlayerHtml(html, sourceUrl || "https://putarin.xyz/");
+  return extractStreamFromPlayerHtml(html, sourceUrl || (BASE_URL + "/"), true);
 }
 
 // =============================================================================
