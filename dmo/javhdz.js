@@ -391,7 +391,7 @@ function parseMovieDetail(html) {
             lang: "Vietsub",
             year: 0,
             rating: 0,
-            casts: "",
+            casts: actors.join ? actors.join(", ") : String(actors || ""),
             director: "",
             country: "",
             category: categoriesArr.join(", "),
