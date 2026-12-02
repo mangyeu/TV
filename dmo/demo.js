@@ -9,53 +9,53 @@ var BASE_URL = "https://123av.lol";
 // =============================================================================
 
 function getManifest() {
-    return JSON.stringify({
-        "id": "123av_lol",
-        "name": "123AV",
-        "version": "1.0.5",
-        "baseUrl": BASE_URL,
-        "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png",
-        "isEnabled": true,
-        "isAdult": true,
-        "type": "MOVIE",
-        "layoutType": "HORIZONTAL",
-        "playerType": "embed"
-    });
+  return JSON.stringify({
+    "id": "123av_lol",
+    "name": "123AV",
+    "version": "1.0.6",
+    "baseUrl": BASE_URL,
+    "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png",
+    "isEnabled": true,
+    "isAdult": true,
+    "type": "MOVIE",
+    "layoutType": "HORIZONTAL",
+    "playerType": "auto"
+  });
 }
 
 function getHomeSections() {
-    return JSON.stringify([
-        { slug: "new", title: "New", type: "Grid", path: "" },
-        { slug: "hot", title: "Hot", type: "Grid", path: "" },
-        { slug: "recent", title: "Recent", type: "Grid", path: "" },
-        { slug: "trending", title: "Trending", type: "Grid", path: "" },
-        { slug: "censored", title: "Censored", type: "Grid", path: "" }
-    ]);
+  return JSON.stringify([
+    { slug: "new", title: "New", type: "Grid", path: "" },
+    { slug: "hot", title: "Hot", type: "Grid", path: "" },
+    { slug: "recent", title: "Recent", type: "Grid", path: "" },
+    { slug: "trending", title: "Trending", type: "Grid", path: "" },
+    { slug: "censored", title: "Censored", type: "Grid", path: "" }
+  ]);
 }
 
 function getPrimaryCategories() {
-    return JSON.stringify([
-        { name: "New", slug: "new" },
-        { name: "Hot", slug: "hot" },
-        { name: "Recent", slug: "recent" },
-        { name: "Trending", slug: "trending" },
-        { name: "Censored", slug: "censored" },
-        { name: "Dirty Talk", slug: "genres/dirty-talk" },
-        { name: "Elder Sister", slug: "genres/elder-sister" },
-        { name: "Exclusive", slug: "genres/exclusive" },
-        { name: "Pretty Girl", slug: "genres/pretty-girl" }
-    ]);
+  return JSON.stringify([
+    { name: "New", slug: "new" },
+    { name: "Hot", slug: "hot" },
+    { name: "Recent", slug: "recent" },
+    { name: "Trending", slug: "trending" },
+    { name: "Censored", slug: "censored" },
+    { name: "Dirty Talk", slug: "genres/dirty-talk" },
+    { name: "Elder Sister", slug: "genres/elder-sister" },
+    { name: "Exclusive", slug: "genres/exclusive" },
+    { name: "Pretty Girl", slug: "genres/pretty-girl" }
+  ]);
 }
 
 function getFilterConfig() {
-    return JSON.stringify({
-        sort: [
-            { name: "Today", value: "today" },
-            { name: "This Week", value: "week" },
-            { name: "This Month", value: "month" }
-        ],
-        category: []
-    });
+  return JSON.stringify({
+    sort: [
+      { name: "Today", value: "today" },
+      { name: "This Week", value: "week" },
+      { name: "This Month", value: "month" }
+    ],
+    category: []
+  });
 }
 
 // =============================================================================
@@ -63,37 +63,37 @@ function getFilterConfig() {
 // =============================================================================
 
 function getUrlList(slug, filtersJson) {
-    var filters = JSON.parse(filtersJson || "{}");
-    var page = parseInt(filters.page, 10) || 1;
-    var cleanSlug = (slug || "new").replace(/^\/+|\/+$/g, "");
-    var url = BASE_URL + "/" + cleanSlug + "/";
+  var filters = JSON.parse(filtersJson || "{}");
+  var page = parseInt(filters.page, 10) || 1;
+  var cleanSlug = (slug || "new").replace(/^\/+|\/+$/g, "");
+  var url = BASE_URL + "/" + cleanSlug + "/";
 
-    if (page > 1) {
-        url += "page/" + page + "/";
-    }
-    if (cleanSlug === "trending" && filters.sort && filters.sort !== "today") {
-        url += "?period=" + encodeURIComponent(filters.sort);
-    }
-    return url;
+  if (page > 1) {
+    url += "page/" + page + "/";
+  }
+  if (cleanSlug === "trending" && filters.sort && filters.sort !== "today") {
+    url += "?period=" + encodeURIComponent(filters.sort);
+  }
+  return url;
 }
 
 function getUrlSearch(keyword, filtersJson) {
-    var filters = JSON.parse(filtersJson || "{}");
-    var page = parseInt(filters.page, 10) || 1;
-    var q = encodeURIComponent(keyword || "");
+  var filters = JSON.parse(filtersJson || "{}");
+  var page = parseInt(filters.page, 10) || 1;
+  var q = encodeURIComponent(keyword || "");
 
-    if (page > 1) {
-        return BASE_URL + "/page/" + page + "/?s=" + q;
-    }
-    return BASE_URL + "/?s=" + q;
+  if (page > 1) {
+    return BASE_URL + "/page/" + page + "/?s=" + q;
+  }
+  return BASE_URL + "/?s=" + q;
 }
 
 function getUrlDetail(slug) {
-    if (slug.indexOf("http") === 0) {
-        return slug;
-    }
-    var cleanSlug = slug.replace(/^\/+|\/+$/g, "").replace(/^v\//, "");
-    return BASE_URL + "/v/" + cleanSlug + "/";
+  if (slug.indexOf("http") === 0) {
+    return slug;
+  }
+  var cleanSlug = slug.replace(/^\/+|\/+$/g, "").replace(/^v\//, "");
+  return BASE_URL + "/v/" + cleanSlug + "/";
 }
 
 function getUrlCategories() { return BASE_URL + "/genres/"; }
@@ -105,205 +105,212 @@ function getUrlYears() { return ""; }
 // =============================================================================
 
 function decodeHtmlEntities(str) {
-    if (!str) return "";
-    return str
-        .replace(/&#039;|&apos;/g, "'")
-        .replace(/&quot;/g, '"')
-        .replace(/&amp;/g, "&")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&#8212;|&mdash;/g, "—")
-        .replace(/&#8211;|&ndash;/g, "–")
-        .replace(/&#8220;|&#8221;/g, '"')
-        .replace(/&#8216;|&#8217;/g, "'")
-        .replace(/<[^>]+>/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
+  if (!str) return "";
+  return str
+    .replace(/&#039;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#8212;|&mdash;/g, "—")
+    .replace(/&#8211;|&ndash;/g, "–")
+    .replace(/&#8220;|&#8221;/g, '"')
+    .replace(/&#8216;|&#8217;/g, "'")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 // =============================================================================
-// NHÓM 3: PARSER
+// NHÓM 3: PARSER DANH SÁCH & CHI TIẾT
 // =============================================================================
 
 function parseListResponse(html) {
-    try {
-        var items = [];
-        var seen = {};
-        var cardRegex = /<article[^>]*class="[^"]*kartu[^"]*"[^>]*>([\s\S]*?)<\/article>/gi;
-        var cardMatch;
+  try {
+    var items = [];
+    var seen = {};
+    var cardRegex = /<article[^>]*class="[^"]*kartu[^"]*"[^>]*>([\s\S]*?)<\/article>/gi;
+    var cardMatch;
 
-        while ((cardMatch = cardRegex.exec(html)) !== null) {
-            var cardHtml = cardMatch[1];
-            var linkMatch = cardHtml.match(/href="(?:https?:\/\/[^\/]+)?\/v\/([^\/"]+)\/?"/i);
-            if (!linkMatch) continue;
+    while ((cardMatch = cardRegex.exec(html)) !== null) {
+      var cardHtml = cardMatch[1];
+      var linkMatch = cardHtml.match(/href="(?:https?:\/\/[^\/]+)?\/v\/([^\/"]+)\/?"/i);
+      if (!linkMatch) continue;
 
-            var id = linkMatch[1];
-            if (seen[id]) continue;
-            seen[id] = true;
+      var id = linkMatch[1];
+      if (seen[id]) continue;
+      seen[id] = true;
 
-            var imgMatch = cardHtml.match(/<img[^>]*\bsrc="([^"]+)"/i) ||
-                           cardHtml.match(/\bdata-i="([^"]+)"/i);
-            var posterUrl = imgMatch ? imgMatch[1] : "";
+      var imgMatch = cardHtml.match(/<img[^>]*\bsrc="([^"]+)"/i) ||
+        cardHtml.match(/\bdata-i="([^"]+)"/i);
+      var posterUrl = imgMatch ? imgMatch[1] : "";
 
-            var titleMatch = cardHtml.match(/class="kartu-judul"[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/i) ||
-                             cardHtml.match(/\btitle="([^"]+)"/i) ||
-                             cardHtml.match(/\balt="([^"]+)"/i);
-            var title = titleMatch ? decodeHtmlEntities(titleMatch[1]) : id.toUpperCase();
+      var titleMatch = cardHtml.match(/class="kartu-judul"[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/i) ||
+        cardHtml.match(/\btitle="([^"]+)"/i) ||
+        cardHtml.match(/\balt="([^"]+)"/i);
+      var title = titleMatch ? decodeHtmlEntities(titleMatch[1]) : id.toUpperCase();
 
-            var badgeMatch = cardHtml.match(/<span[^>]*class="lencana"[^>]*>([^<]+)<\/span>/i);
-            var duration = badgeMatch ? decodeHtmlEntities(badgeMatch[1]) : "";
+      var badgeMatch = cardHtml.match(/<span[^>]*class="lencana"[^>]*>([^<]+)<\/span>/i);
+      var duration = badgeMatch ? decodeHtmlEntities(badgeMatch[1]) : "";
 
-            items.push({
-                id: id,
-                title: title,
-                posterUrl: posterUrl,
-                backdropUrl: posterUrl,
-                quality: "HD",
-                duration: duration
-            });
-        }
-
-        var currentPage = 1;
-        var currentMatch = html.match(/aria-current="page"[^>]*>(\d+)</i) ||
-                           html.match(/class="[^"]*page-numbers current[^"]*"[^>]*>(\d+)</i) ||
-                           html.match(/class="[^"]*current[^"]*"[^>]*>(\d+)</i);
-        if (currentMatch) {
-            currentPage = parseInt(currentMatch[1], 10) || 1;
-        }
-
-        var totalPages = currentPage;
-        var pageRegex = /\/page\/(\d+)\//g;
-        var pMatch;
-        while ((pMatch = pageRegex.exec(html)) !== null) {
-            var pNum = parseInt(pMatch[1], 10);
-            if (pNum > totalPages) totalPages = pNum;
-        }
-
-        if ((/class="[^"]*next[^"]*"[^>]*href=/i.test(html) || /rel="next"/i.test(html)) &&
-            totalPages <= currentPage &&
-            items.length > 0) {
-            totalPages = currentPage + 1;
-        }
-
-        return JSON.stringify({
-            items: items,
-            pagination: {
-                currentPage: currentPage,
-                totalPages: totalPages
-            }
-        });
-    } catch (e) {
-        return JSON.stringify({
-            items: [],
-            pagination: { currentPage: 1, totalPages: 1 }
-        });
+      items.push({
+        id: id,
+        title: title,
+        posterUrl: posterUrl,
+        backdropUrl: posterUrl,
+        quality: "HD",
+        duration: duration
+      });
     }
+
+    var currentPage = 1;
+    var currentMatch = html.match(/aria-current="page"[^>]*>(\d+)</i) ||
+      html.match(/class="[^"]*page-numbers current[^"]*"[^>]*>(\d+)</i) ||
+      html.match(/class="[^"]*current[^"]*"[^>]*>(\d+)</i);
+    if (currentMatch) {
+      currentPage = parseInt(currentMatch[1], 10) || 1;
+    }
+
+    var totalPages = currentPage;
+    var pageRegex = /\/page\/(\d+)\//g;
+    var pMatch;
+    while ((pMatch = pageRegex.exec(html)) !== null) {
+      var pNum = parseInt(pMatch[1], 10);
+      if (pNum > totalPages) totalPages = pNum;
+    }
+
+    if (
+      (/class="[^"]*next[^"]*"[^>]*href=/i.test(html) || /rel="next"/i.test(html)) &&
+      totalPages <= currentPage &&
+      items.length > 0
+    ) {
+      totalPages = currentPage + 1;
+    }
+
+    return JSON.stringify({
+      items: items,
+      pagination: {
+        currentPage: currentPage,
+        totalPages: totalPages
+      }
+    });
+  } catch (e) {
+    return JSON.stringify({
+      items: [],
+      pagination: { currentPage: 1, totalPages: 1 }
+    });
+  }
 }
 
 function parseSearchResponse(html) {
-    return parseListResponse(html);
+  return parseListResponse(html);
 }
 
 function parseMovieDetail(html) {
-    try {
-        var canonMatch = html.match(/<link[^>]*rel="canonical"[^>]*href="[^"]*\/v\/([^\/"]+)\/?"/i);
-        var id = canonMatch ? canonMatch[1] : "";
+  try {
+    var canonMatch = html.match(/<link[^>]*rel="canonical"[^>]*href="[^"]*\/v\/([^\/"]+)\/?"/i);
+    var id = canonMatch ? canonMatch[1] : "";
 
-        var titleMatch = html.match(/<h1[^>]*class="judul-video"[^>]*>([\s\S]*?)<\/h1>/i);
-        var title = titleMatch ? decodeHtmlEntities(titleMatch[1]) : id.toUpperCase();
+    var titleMatch = html.match(/<h1[^>]*class="judul-video"[^>]*>([\s\S]*?)<\/h1>/i);
+    var title = titleMatch ? decodeHtmlEntities(titleMatch[1]) : id.toUpperCase();
 
-        var posterMatch = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]+)"/i);
-        var posterUrl = posterMatch ? posterMatch[1] : "";
+    var posterMatch = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]+)"/i);
+    var posterUrl = posterMatch ? posterMatch[1] : "";
 
-        var descMatch = html.match(/Synopsis<\/h2>\s*<div[^>]*class="prosa"[^>]*>([\s\S]*?)<\/div>/i) ||
-                        html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/i);
-        var description = descMatch ? decodeHtmlEntities(descMatch[1]) : "";
+    var descMatch = html.match(/Synopsis<\/h2>\s*<div[^>]*class="prosa"[^>]*>([\s\S]*?)<\/div>/i) ||
+      html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/i);
+    var description = descMatch ? decodeHtmlEntities(descMatch[1]) : "";
 
-        var durationMatch = html.match(/<dt>Duration<\/dt>\s*<dd>([^<]+)<\/dd>/i);
-        var duration = durationMatch ? decodeHtmlEntities(durationMatch[1]) : "";
+    var durationMatch = html.match(/<dt>Duration<\/dt>\s*<dd>([^<]+)<\/dd>/i);
+    var duration = durationMatch ? decodeHtmlEntities(durationMatch[1]) : "";
 
-        var releaseMatch = html.match(/<dt>Release date<\/dt>\s*<dd>([^<]+)<\/dd>/i);
-        var year = 2026;
-        if (releaseMatch) {
-            var yearDigits = releaseMatch[1].match(/\b(19\d{2}|20\d{2})\b/);
-            if (yearDigits) year = parseInt(yearDigits[1], 10);
-        }
-
-        var directorMatch = html.match(/<dt>Director<\/dt>\s*<dd>([^<]+)<\/dd>/i);
-        var director = directorMatch ? decodeHtmlEntities(directorMatch[1]) : "";
-
-        var casts = [];
-        var actorBlock = html.match(/<dt>Actresses<\/dt>\s*<dd>([\s\S]*?)<\/dd>/i);
-        if (actorBlock) {
-            var actorRegex = /<a[^>]*class="pemeran-item"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/gi;
-            var aMatch;
-            while ((aMatch = actorRegex.exec(actorBlock[1])) !== null) {
-                casts.push(decodeHtmlEntities(aMatch[1]));
-            }
-        }
-
-        var genres = [];
-        var genreBlock = html.match(/<dt>Genres<\/dt>\s*<dd>([\s\S]*?)<\/dd>/i);
-        if (genreBlock) {
-            var genreRegex = /<a[^>]*class="chip"[^>]*>([^<]+)<\/a>/gi;
-            var gMatch;
-            while ((gMatch = genreRegex.exec(genreBlock[1])) !== null) {
-                genres.push(decodeHtmlEntities(gMatch[1]));
-            }
-        }
-
-        var embedMatch = html.match(/<div[^>]*class="pemutar"[^>]*>[\s\S]*?<iframe[^>]*src="([^"]+)"/i) ||
-                         html.match(/<meta[^>]*property="og:video:url"[^>]*content="([^"]+)"/i);
-        var embedUrl = embedMatch ? embedMatch[1] : "";
-
-        var episodes = [];
-        if (embedUrl) {
-            episodes.push({
-                id: embedUrl,
-                name: "Full HD",
-                slug: id || "full"
-            });
-        }
-
-        return JSON.stringify({
-            id: id,
-            title: title,
-            posterUrl: posterUrl,
-            backdropUrl: posterUrl,
-            description: description,
-            servers: [
-                {
-                    name: "Server 1 (Putarin)",
-                    episodes: episodes
-                }
-            ],
-            quality: "HD",
-            year: year,
-            rating: 8.5,
-            status: "Full",
-            duration: duration,
-            casts: casts.join(", "),
-            director: director,
-            category: genres.join(", ")
-        });
-    } catch (e) {
-        return JSON.stringify({
-            id: "",
-            title: "Error parsing detail",
-            servers: []
-        });
+    var releaseMatch = html.match(/<dt>Release date<\/dt>\s*<dd>([^<]+)<\/dd>/i);
+    var year = 2026;
+    if (releaseMatch) {
+      var yearDigits = releaseMatch[1].match(/\b(19\d{2}|20\d{2})\b/);
+      if (yearDigits) year = parseInt(yearDigits[1], 10);
     }
+
+    var directorMatch = html.match(/<dt>Director<\/dt>\s*<dd>([^<]+)<\/dd>/i);
+    var director = directorMatch ? decodeHtmlEntities(directorMatch[1]) : "";
+
+    var casts = [];
+    var actorBlock = html.match(/<dt>Actresses<\/dt>\s*<dd>([\s\S]*?)<\/dd>/i);
+    if (actorBlock) {
+      var actorRegex = /<a[^>]*class="pemeran-item"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/gi;
+      var aMatch;
+      while ((aMatch = actorRegex.exec(actorBlock[1])) !== null) {
+        casts.push(decodeHtmlEntities(aMatch[1]));
+      }
+    }
+
+    var genres = [];
+    var genreBlock = html.match(/<dt>Genres<\/dt>\s*<dd>([\s\S]*?)<\/dd>/i);
+    if (genreBlock) {
+      var genreRegex = /<a[^>]*class="chip"[^>]*>([^<]+)<\/a>/gi;
+      var gMatch;
+      while ((gMatch = genreRegex.exec(genreBlock[1])) !== null) {
+        genres.push(decodeHtmlEntities(gMatch[1]));
+      }
+    }
+
+    var embedMatch = html.match(/<div[^>]*class="pemutar"[^>]*>[\s\S]*?<iframe[^>]*src="([^"]+)"/i) ||
+      html.match(/<meta[^>]*property="og:video:url"[^>]*content="([^"]+)"/i);
+    var embedUrl = embedMatch ? resolveStreamUrl(embedMatch[1], BASE_URL + "/") : "";
+
+    var episodes = [];
+    if (embedUrl) {
+      episodes.push({
+        id: embedUrl,
+        name: "Full HD",
+        slug: id || "full"
+      });
+    }
+
+    return JSON.stringify({
+      id: id,
+      title: title,
+      posterUrl: posterUrl,
+      backdropUrl: posterUrl,
+      description: description,
+      servers: [
+        {
+          name: "Server 1 (Putarin)",
+          episodes: episodes
+        }
+      ],
+      quality: "HD",
+      year: year,
+      rating: 8.5,
+      status: "Full",
+      duration: duration,
+      casts: casts.join(", "),
+      director: director,
+      category: genres.join(", ")
+    });
+  } catch (e) {
+    return JSON.stringify({
+      id: "",
+      title: "Error parsing detail",
+      servers: []
+    });
+  }
 }
 
 // =============================================================================
-// BẢN CẬP NHẬT XỬ LÝ PHÁT VIDEO (ES5) — THAY CHO PHẦN PARSE DETAIL / STREAM
+// NHÓM 4: XỬ LÝ PHÁT VIDEO & TRÍCH XUẤT STREAM (ES5)
 // =============================================================================
 
 function isAdUrl(url) {
   if (!url) return true;
   var lower = url.toLowerCase();
 
-  if (lower.indexOf("javascript:") === 0 || lower.indexOf("data:") === 0 || lower.indexOf("blob:") === 0) {
+  if (
+    lower.indexOf("javascript:") === 0 ||
+    lower.indexOf("data:") === 0 ||
+    lower.indexOf("blob:") === 0 ||
+    lower.indexOf("about:") === 0
+  ) {
     return true;
   }
 
@@ -334,7 +341,8 @@ function isAdUrl(url) {
     "empty.mp4",
     "preroll.mp4",
     "midroll.mp4",
-    "postroll.mp4"
+    "postroll.mp4",
+    "trailer.mp4"
   ];
 
   for (var i = 0; i < adPatterns.length; i++) {
@@ -348,16 +356,17 @@ function isAdUrl(url) {
 
 function resolveStreamUrl(rawUrl, refererUrl) {
   if (!rawUrl) return "";
-  var cleaned = rawUrl
+  var cleaned = String(rawUrl)
     .replace(/\\\//g, "/")
     .replace(/\\u0026/g, "&")
+    .replace(/\\x26/g, "&")
     .replace(/&amp;/g, "&")
     .trim();
 
   if (cleaned.indexOf("//") === 0) {
     cleaned = "https:" + cleaned;
   } else if (cleaned.indexOf("/") === 0 && refererUrl) {
-    var originMatch = refererUrl.match(/^(https?:\/\/[^\/]+)/i);
+    var originMatch = String(refererUrl).match(/^(https?:\/\/[^\/]+)/i);
     if (originMatch) {
       cleaned = originMatch[1] + cleaned;
     }
@@ -370,6 +379,68 @@ function resolveStreamUrl(rawUrl, refererUrl) {
     return "";
   }
   return cleaned;
+}
+
+function decodeBase64Es5(input) {
+  try {
+    if (!input) return "";
+    var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+    var str = String(input).replace(/[^A-Za-z0-9\+\/\=]/g, "");
+    if (str.length < 8) return "";
+
+    var output = "";
+    var i = 0;
+    while (i < str.length) {
+      var enc1 = chars.indexOf(str.charAt(i++));
+      var enc2 = chars.indexOf(str.charAt(i++));
+      var enc3 = chars.indexOf(str.charAt(i++));
+      var enc4 = chars.indexOf(str.charAt(i++));
+
+      var chr1 = (enc1 << 2) | (enc2 >> 4);
+      var chr2 = ((enc2 & 15) << 4) | (enc3 >> 2);
+      var chr3 = ((enc3 & 3) << 6) | enc4;
+
+      output += String.fromCharCode(chr1);
+      if (enc3 !== 64 && enc3 !== -1) {
+        output += String.fromCharCode(chr2);
+      }
+      if (enc4 !== 64 && enc4 !== -1) {
+        output += String.fromCharCode(chr3);
+      }
+    }
+    return output;
+  } catch (e) {
+    return "";
+  }
+}
+
+function decodeEscapedStrings(text) {
+  if (!text) return "";
+  var out = String(text);
+
+  out = out.replace(/\\x([0-9a-fA-F]{2})/g, function (_, hex) {
+    return String.fromCharCode(parseInt(hex, 16));
+  });
+
+  out = out.replace(/\\u([0-9a-fA-F]{4})/g, function (_, uhex) {
+    return String.fromCharCode(parseInt(uhex, 16));
+  });
+
+  var b64Regex = /["']([A-Za-z0-9+\/_-]{24,}={0,2})["']/g;
+  var m;
+  var decodedParts = [];
+  while ((m = b64Regex.exec(out)) !== null) {
+    var normalized = m[1].replace(/-/g, "+").replace(/_/g, "/");
+    var decoded = decodeBase64Es5(normalized);
+    if (decoded && (decoded.indexOf("http") !== -1 || decoded.indexOf(".m3u8") !== -1 || decoded.indexOf(".mp4") !== -1)) {
+      decodedParts.push(decoded);
+    }
+  }
+
+  if (decodedParts.length > 0) {
+    out += "\n" + decodedParts.join("\n");
+  }
+  return out;
 }
 
 function unpackDeanEdwards(packedStr) {
@@ -389,9 +460,9 @@ function unpackDeanEdwards(packedStr) {
     }
 
     var unescaped = payload
+      .replace(/\\\\/g, "\\")
       .replace(/\\'/g, "'")
-      .replace(/\\"/g, '"')
-      .replace(/\\\\/g, "\\");
+      .replace(/\\"/g, '"');
 
     var dict = {};
     for (var i = count - 1; i >= 0; i--) {
@@ -408,32 +479,66 @@ function unpackDeanEdwards(packedStr) {
 }
 
 function expandPackedScripts(html) {
-  var expanded = html;
+  var expanded = String(html || "");
   var evalRegex = /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[dr]\s*\)[\s\S]*?<\/script>/gi;
-  var m;
-  while ((m = evalRegex.exec(html)) !== null) {
-    var unpacked = unpackDeanEdwards(m[0]);
-    if (unpacked) {
-      expanded += "\n" + unpacked;
+
+  for (var pass = 0; pass < 3; pass++) {
+    var added = "";
+    var m;
+    evalRegex.lastIndex = 0;
+    while ((m = evalRegex.exec(expanded)) !== null) {
+      var unpacked = unpackDeanEdwards(m[0]);
+      if (unpacked && expanded.indexOf(unpacked) === -1) {
+        added += "\n" + unpacked;
+      }
     }
+    if (!added) break;
+    expanded += "\n" + added;
   }
-  return expanded;
+
+  return decodeEscapedStrings(expanded);
 }
 
 function findMediaByExt(sourceText, extPattern, refererUrl) {
   var patterns = [
-    new RegExp('["\']((?:https?:\\/\\/|\\/\\/|\\/)[^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi"),
-    new RegExp('(?:file|source|src|url|hls|mp4)\\s*[:=]\\s*["\']([^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi")
+    new RegExp('(?:file|source|src|url|hls|mp4|stream|link)\\s*[:=]\\s*["\']([^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi"),
+    new RegExp('["\']((?:https?:\\/\\/|\\/\\/|\\/)[^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi")
   ];
+
+  var candidates = [];
+  var seen = {};
 
   for (var p = 0; p < patterns.length; p++) {
     var regex = patterns[p];
     var match;
     while ((match = regex.exec(sourceText)) !== null) {
       var resolved = resolveStreamUrl(match[1], refererUrl);
-      if (resolved) {
-        return resolved;
+      if (resolved && !seen[resolved]) {
+        seen[resolved] = true;
+        candidates.push(resolved);
       }
+    }
+  }
+
+  if (candidates.length === 0) return "";
+
+  for (var i = 0; i < candidates.length; i++) {
+    var cLower = candidates[i].toLowerCase();
+    if (cLower.indexOf("master.m3u8") !== -1 || cLower.indexOf("index.m3u8") !== -1 || cLower.indexOf("1080") !== -1) {
+      return candidates[i];
+    }
+  }
+
+  return candidates[0];
+}
+
+function findBestIframeUrl(html, refererUrl) {
+  var iframeRegex = /<iframe[^>]+(?:src|data-src)=["']([^"']+)["'][^>]*>/gi;
+  var match;
+  while ((match = iframeRegex.exec(html)) !== null) {
+    var resolved = resolveStreamUrl(match[1], refererUrl);
+    if (resolved && resolved !== refererUrl) {
+      return resolved;
     }
   }
   return "";
@@ -441,7 +546,7 @@ function findMediaByExt(sourceText, extPattern, refererUrl) {
 
 function extractStreamFromPlayerHtml(html, refererUrl) {
   var cleanReferer = (!refererUrl || isAdUrl(refererUrl)) ? "https://putarin.xyz/" : refererUrl;
-  var originMatch = cleanReferer.match(/^(https?:\/\/[^\/]+)/i);
+  var originMatch = String(cleanReferer).match(/^(https?:\/\/[^\/]+)/i);
   var origin = originMatch ? originMatch[1] : "https://putarin.xyz";
 
   var searchableHtml = expandPackedScripts(html || "");
@@ -474,18 +579,17 @@ function extractStreamFromPlayerHtml(html, refererUrl) {
     });
   }
 
-  var innerIframe = searchableHtml.match(/<iframe[^>]*src=["']([^"']+)["']/i);
-  if (innerIframe) {
-    var nestedUrl = resolveStreamUrl(innerIframe[1], cleanReferer);
-    if (nestedUrl && nestedUrl !== cleanReferer) {
-      return JSON.stringify({
-        url: nestedUrl,
-        isEmbed: true,
-        headers: {
-          "Referer": cleanReferer
-        }
-      });
-    }
+  var nestedUrl = findBestIframeUrl(searchableHtml, cleanReferer);
+  if (nestedUrl) {
+    var nestedOriginMatch = nestedUrl.match(/^(https?:\/\/[^\/]+)/i);
+    return JSON.stringify({
+      url: nestedUrl,
+      isEmbed: true,
+      headers: {
+        "Referer": cleanReferer,
+        "Origin": nestedOriginMatch ? nestedOriginMatch[1] : origin
+      }
+    });
   }
 
   return JSON.stringify({
@@ -496,49 +600,60 @@ function extractStreamFromPlayerHtml(html, refererUrl) {
 }
 
 function parseDetailResponse(html) {
-  var iframeMatch = (html || "").match(/<div[^>]*class="pemutar"[^>]*>[\s\S]*?<iframe[^>]*src=["']([^"']+)["']/i) ||
-    (html || "").match(/<meta[^>]*property="og:video:url"[^>]*content=["']([^"']+)["']/i);
+  var srcHtml = String(html || "");
+  var pemutarBlock = srcHtml.match(/<div[^>]*class="[^"]*pemutar[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+  var searchScope = pemutarBlock ? pemutarBlock[1] : srcHtml;
 
-  if (iframeMatch) {
-    var embedUrl = resolveStreamUrl(iframeMatch[1], BASE_URL + "/");
-    if (embedUrl) {
-      return JSON.stringify({
-        url: embedUrl,
-        isEmbed: true,
-        headers: {
-          "Referer": BASE_URL + "/"
-        }
-      });
+  var embedUrl = findBestIframeUrl(searchScope, BASE_URL + "/");
+  if (!embedUrl) {
+    var ogVideo = srcHtml.match(/<meta[^>]*property="og:video(?::url)?"[^>]*content=["']([^"']+)["']/i);
+    if (ogVideo) {
+      embedUrl = resolveStreamUrl(ogVideo[1], BASE_URL + "/");
     }
   }
 
-  return extractStreamFromPlayerHtml(html, "https://putarin.xyz/");
+  if (embedUrl) {
+    return JSON.stringify({
+      url: embedUrl,
+      isEmbed: true,
+      headers: {
+        "Referer": BASE_URL + "/",
+        "Origin": BASE_URL
+      }
+    });
+  }
+
+  return extractStreamFromPlayerHtml(srcHtml, "https://putarin.xyz/");
 }
 
 function parseEmbedResponse(html, sourceUrl) {
   return extractStreamFromPlayerHtml(html, sourceUrl || "https://putarin.xyz/");
 }
 
+// =============================================================================
+// NHÓM 5: DANH MỤC PHỤ
+// =============================================================================
+
 function parseCategoriesResponse(html) {
-    try {
-        var list = [];
-        var seen = {};
-        var regex = /href="(?:https?:\/\/[^\/]+)?\/genres\/([^\/"]+)\/?"[^>]*>([^<]+)</gi;
-        var match;
-        while ((match = regex.exec(html)) !== null) {
-            var slug = "genres/" + match[1];
-            if (!seen[slug]) {
-                seen[slug] = true;
-                list.push({
-                    name: decodeHtmlEntities(match[2]),
-                    slug: slug
-                });
-            }
-        }
-        return JSON.stringify(list);
-    } catch (e) {
-        return "[]";
+  try {
+    var list = [];
+    var seen = {};
+    var regex = /href="(?:https?:\/\/[^\/]+)?\/genres\/([^\/"]+)\/?"[^>]*>([^<]+)</gi;
+    var match;
+    while ((match = regex.exec(html)) !== null) {
+      var slug = "genres/" + match[1];
+      if (!seen[slug]) {
+        seen[slug] = true;
+        list.push({
+          name: decodeHtmlEntities(match[2]),
+          slug: slug
+        });
+      }
     }
+    return JSON.stringify(list);
+  } catch (e) {
+    return "[]";
+  }
 }
 
 function parseCountriesResponse(html) { return "[]"; }
