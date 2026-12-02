@@ -19,12 +19,12 @@
             "iconUrl": "https://kkphim.com/favicon.ico"
         },
         {
-            "id": "motphim_ww4",
-            "name": "Motphim - Phim Hot",
-            "version": "1.0.4",
-            "baseUrl": "https://ww4.motphimy.com",
+            "id": "phimbet_top",
+        "name": "Phimbet",
+        "version": "1.0.0",
+            "baseUrl": "https://phimbet.top",
             "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/demoo.js",
-            "iconUrl": "https://ww4.motphimy.com/favicon.ico"
+            "iconUrl": "https://phimbet.top/Theme/images/logo.png?cache=true"
         },
         {
             "id": "clbpxVIP",
