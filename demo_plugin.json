@@ -12,7 +12,7 @@
     {
         "id": "123av_lol",
         "name": "123AV",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "baseUrl": "https://123av.lol",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo.js",
         "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png"
