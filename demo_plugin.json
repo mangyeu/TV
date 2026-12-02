@@ -2,9 +2,9 @@
   "version": 1,
   "plugins": [
     {
-        "id": "javhd",
-        "name": "JavHD",
-        "version": "1.0.6",
+        "id": "javhdz_today",
+        "name": "Javhdz.today",
+        "version": "1.0.0",
         "baseUrl": "https://javhdz.today",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/javhdz.js",
         "iconUrl": "https://javhdz.today/favicon.ico"
