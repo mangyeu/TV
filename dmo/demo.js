@@ -12,14 +12,14 @@ function getManifest() {
     return JSON.stringify({
         "id": "123av_lol",
         "name": "123AV",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "baseUrl": BASE_URL,
         "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
         "layoutType": "HORIZONTAL",
-        "playerType": "auto"
+        "playerType": "embed"
     });
 }
 
