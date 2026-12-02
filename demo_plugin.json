@@ -4,7 +4,7 @@
     {
         "id": "javhdz_today",
         "name": "JAVHD",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "baseUrl": "https://javhdz.today",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/javhdz.js",
         "iconUrl": "https://javhdz.today/favicon.ico"
