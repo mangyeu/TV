@@ -64,7 +64,9 @@ function buildCategoryMenuList(list) {
     for (var i = 0; i < source.length; i++) {
         var item = source[i];
         if (!item) continue;
-        var slug = String(item.slug || item.id || item.value || "").replace(/^\/+|\/+$/g, "");
+        var slug = String(item.slug || item.id || item.value || "")
+            .replace(/^https?:\/\/[^\/]+/i, "")
+            .replace(/^\/+|\/+$/g, "");
         var name = String(item.name || item.title || "").trim();
         if (!slug || !name || seen[slug]) continue;
         seen[slug] = true;
@@ -74,7 +76,8 @@ function buildCategoryMenuList(list) {
             title: name,
             slug: slug,
             value: slug,
-            path: "/" + slug + "/"
+            path: "/" + slug + "/",
+            url: BASE_URL + "/" + slug + "/"
         });
     }
     return result;
@@ -84,7 +87,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhdz_today",
         "name": "JAVHDZ",
-        "version": "1.2.0",
+        "version": "1.2.1",
         "baseUrl": BASE_URL,
         "iconUrl": "https://static-images.javhdz.today/apple-icon-180x180.png",
         "isEnabled": true,
@@ -99,13 +102,14 @@ function getHomeSections() {
     var sections = [];
     for (var i = 0; i < DEFAULT_HOME_SECTIONS.length; i++) {
         var s = DEFAULT_HOME_SECTIONS[i];
+        var cleanSlug = String(s.slug || "").replace(/^\/+|\/+$/g, "");
         sections.push({
-            id: s.slug,
-            slug: s.slug,
+            id: cleanSlug,
+            slug: cleanSlug,
             name: s.title,
             title: s.title,
             type: s.type || "Horizontal",
-            path: s.path || ""
+            path: s.path || ("/" + cleanSlug + "/")
         });
     }
     return JSON.stringify(sections);
@@ -119,23 +123,52 @@ function getCategories() {
     return getPrimaryCategories();
 }
 
+function getCategoryList() {
+    return getPrimaryCategories();
+}
+
 function getMenu() {
     return getPrimaryCategories();
 }
 
+function getMenuList() {
+    return getPrimaryCategories();
+}
+
+function getNavigation() {
+    return getPrimaryCategories();
+}
+
+function getSections() {
+    return getHomeSections();
+}
+
 function getFilterConfig() {
     var catItems = buildCategoryMenuList(DEFAULT_CATEGORIES);
+    var sortItems = [
+        { name: "Mới cập nhật (Recent)", value: "recent", slug: "recent" },
+        { name: "Xem nhiều nhất (Popular)", value: "popular", slug: "popular" },
+        { name: "Ngày phát hành (Release Date)", value: "releaseday", slug: "releaseday" },
+        { name: "Đánh giá cao (Rated)", value: "rated", slug: "rated" },
+        { name: "Xem nhiều hôm nay", value: "popular/today", slug: "popular/today" },
+        { name: "Xem nhiều tuần này", value: "popular/week", slug: "popular/week" }
+    ];
     return JSON.stringify({
-        sort: [
-            { name: "Mới cập nhật (Recent)", value: "recent" },
-            { name: "Xem nhiều nhất (Popular)", value: "popular" },
-            { name: "Ngày phát hành (Release Date)", value: "releaseday" },
-            { name: "Đánh giá cao (Rated)", value: "rated" },
-            { name: "Xem nhiều hôm nay", value: "popular/today" },
-            { name: "Xem nhiều tuần này", value: "popular/week" }
-        ],
-        category: catItems,
-        categories: catItems
+        sort: sortItems,
+        sorts: sortItems,
+        categories: catItems,
+        filters: [
+            {
+                key: "category",
+                name: "Chuyên mục",
+                options: catItems
+            },
+            {
+                key: "sort",
+                name: "Sắp xếp",
+                options: sortItems
+            }
+        ]
     });
 }
 
@@ -146,13 +179,24 @@ function getFilterConfig() {
 function getUrlList(slug, filtersJson) {
     var filters = {};
     try {
-        filters = JSON.parse(filtersJson || "{}");
+        if (typeof filtersJson === "string" && filtersJson.trim()) {
+            filters = JSON.parse(filtersJson);
+        } else if (filtersJson && typeof filtersJson === "object") {
+            filters = filtersJson;
+        }
     } catch (e) {
         filters = {};
     }
-    var page = parseInt(filters.page, 10) || 1;
-    var rawSlug = filters.category || slug || filters.sort || "recent";
-    var cleanSlug = String(rawSlug).replace(/^https?:\/\/[^\/]+/i, "").replace(/^\/+|\/+$/g, "");
+    var page = parseInt(filters.page, 10);
+    if (!page || page < 1) page = 1;
+
+    var rawSlug = filters.category || filters.slug || slug || filters.sort || "recent";
+    if (typeof rawSlug === "object" && rawSlug !== null) {
+        rawSlug = rawSlug.slug || rawSlug.value || rawSlug.id || "recent";
+    }
+    var cleanSlug = String(rawSlug || "recent")
+        .replace(/^https?:\/\/[^\/]+/i, "")
+        .replace(/^\/+|\/+$/g, "");
     if (!cleanSlug) cleanSlug = "recent";
 
     if (page > 1) {
@@ -164,11 +208,16 @@ function getUrlList(slug, filtersJson) {
 function getUrlSearch(keyword, filtersJson) {
     var filters = {};
     try {
-        filters = JSON.parse(filtersJson || "{}");
+        if (typeof filtersJson === "string" && filtersJson.trim()) {
+            filters = JSON.parse(filtersJson);
+        } else if (filtersJson && typeof filtersJson === "object") {
+            filters = filtersJson;
+        }
     } catch (e) {
         filters = {};
     }
-    var page = parseInt(filters.page, 10) || 1;
+    var page = parseInt(filters.page, 10);
+    if (!page || page < 1) page = 1;
     var query = encodeURIComponent(String(keyword || "").trim());
 
     if (page > 1) {
@@ -740,26 +789,32 @@ function parseEmbedResponse(html, sourceUrl) {
 function parseCategoriesResponse(html) {
     try {
         var fallbackList = buildCategoryMenuList(DEFAULT_CATEGORIES);
-        if (!html) return JSON.stringify(fallbackList);
+        if (!html || typeof html !== "string") return JSON.stringify(fallbackList);
 
         var cleanHtml = stripAdsHtml(html);
         var parsed = [];
         var seen = {};
+
+        for (var d = 0; d < fallbackList.length; d++) {
+            seen[fallbackList[d].slug] = true;
+            parsed.push(fallbackList[d]);
+        }
 
         var regex = /<a[^>]*href="(?:https?:\/\/[^\/]+)?\/((?:pornstar|channel)\/[a-z0-9-]+|[a-z0-9-]+)\/?"[^>]*>([\s\S]*?)<\/a>/gi;
         var match;
         var ignore = [
             "recent", "popular", "releaseday", "rated", "categories",
             "channels", "calendar", "news", "photo", "search",
-            "user", "login", "signup", "playlists", "request"
+            "user", "login", "signup", "playlists", "request",
+            "next", "prev", "previous", "home", "dmca", "privacy", "terms"
         ];
 
         while ((match = regex.exec(cleanHtml)) !== null) {
             var slug = (match[1] || "").replace(/^\/+|\/+$/g, "");
             var name = cleanHtmlText(match[2]);
 
-            if (!slug || !name || name.length > 60) continue;
-            if (slug.indexOf("/") === -1 && ignore.indexOf(slug) !== -1) continue;
+            if (!slug || !name || name.length > 50 || /^\d+$/.test(name)) continue;
+            if (slug.indexOf("/") === -1 && ignore.indexOf(slug.toLowerCase()) !== -1) continue;
             if (seen[slug]) continue;
 
             seen[slug] = true;
@@ -769,11 +824,12 @@ function parseCategoriesResponse(html) {
                 title: name,
                 slug: slug,
                 value: slug,
-                path: "/" + slug + "/"
+                path: "/" + slug + "/",
+                url: BASE_URL + "/" + slug + "/"
             });
         }
 
-        if (parsed.length < 5) {
+        if (parsed.length < fallbackList.length) {
             return JSON.stringify(fallbackList);
         }
 
