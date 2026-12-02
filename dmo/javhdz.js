@@ -10,7 +10,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.1.1",
+        "version": "1.1.3",
         "baseUrl": "https://javhdz.today",
         "iconUrl": "https://javhdz.today/favicon.ico",
         "isEnabled": true,
@@ -324,6 +324,30 @@ var PluginUtils = {
             }
         }
         return null;
+    },
+
+    extractPlayableUrlFromHtml: function (content) {
+        if (!content) return "";
+        var stream = this.extractCleanStream(content);
+        if (stream && stream.url) return stream.url;
+
+        var mainPlayerIdx = content.indexOf('id="main-player"');
+        if (mainPlayerIdx !== -1) {
+            var sub = content.substring(mainPlayerIdx, mainPlayerIdx + 800);
+            var srcM = sub.match(/src=["']([^"']+)["']/i);
+            if (srcM && srcM[1]) {
+                var u = this.normalizeUrl(srcM[1]);
+                if (u && !this.isAdLink(u)) return u;
+            }
+        }
+
+        var iframeM = content.match(/<iframe[^>]*src=["']([^"']+)["'][^>]*>/i);
+        if (iframeM && iframeM[1]) {
+            var iu = this.normalizeUrl(iframeM[1]);
+            if (iu && !this.isAdLink(iu)) return iu;
+        }
+
+        return "";
     }
 };
 
@@ -463,9 +487,6 @@ function parseSearchResponse(html) {
     return parseListResponse(html);
 }
 
-/**
- * Parse chi tiết phim: hỗ trợ cả nút button_choice_server và khối external-download-link.
- */
 function parseMovieDetail(html) {
     try {
         var content = html || "";
@@ -494,7 +515,6 @@ function parseMovieDetail(html) {
             });
         }
 
-        // 1. Lấy các nút chọn server (nếu có)
         var btnRegex = /<button[^>]*class=["'][^"']*button_choice_server[^"']*["'][^>]*>/gi;
         var btnMatch;
         while ((btnMatch = btnRegex.exec(content)) !== null) {
@@ -505,7 +525,6 @@ function parseMovieDetail(html) {
             addServerItem(nameM ? nameM[1] : "Server", decodedUrl || (embedM ? embedM[1] : ""));
         }
 
-        // 2. Lấy các link server dạng external-download-link (F4splay, Mycloudz, Cloudwish, Dooood...)
         var extLinkRegex = /<a[^>]*class=["'][^"']*external-download-link[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi;
         var extMatch;
         while ((extMatch = extLinkRegex.exec(content)) !== null) {
@@ -538,19 +557,13 @@ function parseMovieDetail(html) {
             addServerItem(serverName, hrefM[1]);
         }
 
-        // 3. Fallback từ #main-player nếu chưa có server nào
         if (servers.length === 0) {
-            var mainPlayerIdx = content.indexOf('id="main-player"');
-            if (mainPlayerIdx !== -1) {
-                var sub = content.substring(mainPlayerIdx, mainPlayerIdx + 600);
-                var srcM = sub.match(/src=["']([^"']+)["']/i);
-                if (srcM && srcM[1]) {
-                    addServerItem("Embed Server", srcM[1]);
-                }
+            var fallbackPlayable = PluginUtils.extractPlayableUrlFromHtml(content);
+            if (fallbackPlayable) {
+                addServerItem("Default Server", fallbackPlayable);
             }
         }
 
-        // Ưu tiên Mycloudz trước rồi đến các server tiếp theo
         servers = PluginUtils.prioritizeServers(servers, "Mycloudz");
 
         var thumbMatch = content.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i)
@@ -616,19 +629,10 @@ function parseDetailResponse(html) {
             });
         }
 
-        var mainPlayerIdx = content.indexOf('id="main-player"');
-        var embedUrl = "";
-        if (mainPlayerIdx !== -1) {
-            var sub = content.substring(mainPlayerIdx, mainPlayerIdx + 600);
-            var srcM = sub.match(/src=["']([^"']+)["']/i);
-            if (srcM && srcM[1]) {
-                embedUrl = PluginUtils.normalizeUrl(srcM[1]);
-            }
-        }
-
-        if (embedUrl && !PluginUtils.isAdLink(embedUrl)) {
+        var playableUrl = PluginUtils.extractPlayableUrlFromHtml(content);
+        if (playableUrl) {
             return JSON.stringify({
-                url: embedUrl,
+                url: playableUrl,
                 headers: {
                     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
                     "Referer": "https://javhdz.today/"
@@ -683,20 +687,17 @@ function parseEmbedResponse(html, sourceUrl) {
             });
         }
 
-        var iframeM = content.match(/<iframe[^>]*src=["']([^"']+)["'][^>]*>/i);
-        if (iframeM && iframeM[1]) {
-            var nextUrl = PluginUtils.normalizeUrl(iframeM[1]);
-            if (nextUrl && !PluginUtils.isAdLink(nextUrl) && nextUrl !== safeSource) {
-                return JSON.stringify({
-                    url: nextUrl,
-                    headers: {
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                        "Referer": safeSource || "https://javhdz.today/"
-                    },
-                    subtitles: [],
-                    isEmbed: true
-                });
-            }
+        var nextPlayable = PluginUtils.extractPlayableUrlFromHtml(content);
+        if (nextPlayable && nextPlayable !== safeSource) {
+            return JSON.stringify({
+                url: nextPlayable,
+                headers: {
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                    "Referer": safeSource || "https://javhdz.today/"
+                },
+                subtitles: [],
+                isEmbed: true
+            });
         }
 
         return JSON.stringify({
