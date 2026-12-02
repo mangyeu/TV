@@ -10,7 +10,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.1.0",
+        "version": "1.1.1",
         "baseUrl": "https://javhdz.today",
         "iconUrl": "https://javhdz.today/favicon.ico",
         "isEnabled": true,
@@ -304,7 +304,6 @@ var PluginUtils = {
         if (!content) return null;
         var text = String(content).replace(/\\\//g, "/");
 
-        // Ưu tiên tìm các URL stream trong biến cấu hình player trước
         var varPatterns = [
             /(?:file|src|source|url|hls|m3u8|mp4)\s*[:=]\s*["'](https?:\/\/[^"'\s]+\.(?:m3u8|mp4)(?:\?[^"'\s]*)?)["']/gi,
             /["'](https?:\/\/[^"'\s]+\.(?:m3u8|mp4)(?:\?[^"'\s]*)?)["']/gi
@@ -328,9 +327,6 @@ var PluginUtils = {
     }
 };
 
-/**
- * Parse danh sách phim từ HTML trang danh sách.
- */
 function parseListResponse(html) {
     try {
         var responseHtml = html || "";
@@ -468,8 +464,7 @@ function parseSearchResponse(html) {
 }
 
 /**
- * Parse chi tiết phim: title, description, servers + episodes.
- * Ưu tiên server Mycloudz lên đầu để dễ chọn.
+ * Parse chi tiết phim: hỗ trợ cả nút button_choice_server và khối external-download-link.
  */
 function parseMovieDetail(html) {
     try {
@@ -499,7 +494,7 @@ function parseMovieDetail(html) {
             });
         }
 
-        // 1. Lấy các nút chọn server (thường encode base64 ở data-embed)
+        // 1. Lấy các nút chọn server (nếu có)
         var btnRegex = /<button[^>]*class=["'][^"']*button_choice_server[^"']*["'][^>]*>/gi;
         var btnMatch;
         while ((btnMatch = btnRegex.exec(content)) !== null) {
@@ -510,7 +505,40 @@ function parseMovieDetail(html) {
             addServerItem(nameM ? nameM[1] : "Server", decodedUrl || (embedM ? embedM[1] : ""));
         }
 
-        // 2. Fallback từ #main-player hoặc iframe embed nếu chưa có server nào
+        // 2. Lấy các link server dạng external-download-link (F4splay, Mycloudz, Cloudwish, Dooood...)
+        var extLinkRegex = /<a[^>]*class=["'][^"']*external-download-link[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi;
+        var extMatch;
+        while ((extMatch = extLinkRegex.exec(content)) !== null) {
+            var aTag = extMatch[0];
+            var innerHtml = extMatch[1] || "";
+
+            var hrefM = aTag.match(/href=["']([^"']+)["']/i);
+            if (!hrefM || !hrefM[1]) continue;
+
+            var serverName = "";
+            var spanM = innerHtml.match(/<span[^>]*>([\s\S]*?)<\/span>/i);
+            if (spanM && spanM[1]) {
+                serverName = PluginUtils.cleanText(spanM[1]).replace(/^Open download page on\s+/i, "");
+            }
+            if (!serverName) {
+                var ariaM = aTag.match(/aria-label=["']([^"']+)["']/i);
+                if (ariaM && ariaM[1]) {
+                    serverName = PluginUtils.cleanText(ariaM[1]).replace(/^Open download page on\s+/i, "");
+                }
+            }
+            if (!serverName) {
+                try {
+                    var hostMatch = hrefM[1].match(/^https?:\/\/(?:www\.)?([^\/.]+)/i);
+                    serverName = hostMatch ? hostMatch[1] : "Server";
+                } catch (e) {
+                    serverName = "Server";
+                }
+            }
+
+            addServerItem(serverName, hrefM[1]);
+        }
+
+        // 3. Fallback từ #main-player nếu chưa có server nào
         if (servers.length === 0) {
             var mainPlayerIdx = content.indexOf('id="main-player"');
             if (mainPlayerIdx !== -1) {
@@ -518,16 +546,6 @@ function parseMovieDetail(html) {
                 var srcM = sub.match(/src=["']([^"']+)["']/i);
                 if (srcM && srcM[1]) {
                     addServerItem("Embed Server", srcM[1]);
-                }
-            }
-        }
-
-        if (servers.length === 0) {
-            var iframeMatches = content.match(/<iframe[^>]*src=["']([^"']+)["'][^>]*>/gi) || [];
-            for (var k = 0; k < iframeMatches.length; k++) {
-                var iSrc = iframeMatches[k].match(/src=["']([^"']+)["']/i);
-                if (iSrc && iSrc[1] && !PluginUtils.isAdLink(iSrc[1])) {
-                    addServerItem("Server " + (k + 1), iSrc[1]);
                 }
             }
         }
@@ -581,11 +599,6 @@ function parseMovieDetail(html) {
     }
 }
 
-/**
- * Parse link video cuối cùng để Player phát.
- * Nếu tìm được link stream (.m3u8/.mp4) sạch thì trả về trực tiếp,
- * ngược lại trả về URL embed sạch để bước tiếp theo / player xử lý.
- */
 function parseDetailResponse(html) {
     try {
         var content = html || "";
@@ -638,9 +651,6 @@ function parseDetailResponse(html) {
     }
 }
 
-/**
- * Xử lý embed nhiều bước để bóc stream sạch (tránh quảng cáo/skip).
- */
 function parseEmbedResponse(html, sourceUrl) {
     try {
         var content = html || "";
@@ -649,7 +659,6 @@ function parseEmbedResponse(html, sourceUrl) {
             return JSON.stringify({ url: "", isEmbed: false });
         }
 
-        // Nếu response là JSON chứa URL/iframe
         if (content.trim().indexOf("{") === 0) {
             try {
                 var obj = JSON.parse(content);
@@ -674,7 +683,6 @@ function parseEmbedResponse(html, sourceUrl) {
             });
         }
 
-        // Nếu bên trong vẫn còn iframe nguồn sạch thì fetch tiếp
         var iframeM = content.match(/<iframe[^>]*src=["']([^"']+)["'][^>]*>/i);
         if (iframeM && iframeM[1]) {
             var nextUrl = PluginUtils.normalizeUrl(iframeM[1]);
