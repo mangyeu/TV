@@ -20,10 +20,10 @@
     {
         "id": "stripchat_vi",
         "name": "Stripchat VI",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "baseUrl": "https://vi.stripchat.global",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/live.js",
-        "iconUrl": "https://vi.stripchat.global/favicon.ico?cookie=true"
+        "iconUrl": "https://vi.stripchat.global/favicon.ico?cache=true"
     },
     {
         "id": "vlxx",
