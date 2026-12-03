@@ -180,7 +180,6 @@ function extractSlugFromUrl(href) {
 function extractEmbedFromHtml(html) {
     if (!html) return "";
 
-    // 1. Tìm trong script base64 (Rocket Lazy Load hoặc script thường)
     var b64Re = /<script[^>]*data-rocketlazyloadscript=["']data:text\/javascript;base64,([A-Za-z0-9+\/=]+)["'][^>]*>/gi;
     var match;
     while ((match = b64Re.exec(html)) !== null) {
@@ -195,13 +194,11 @@ function extractEmbedFromHtml(html) {
         }
     }
 
-    // 2. Tìm trực tiếp biến defaultUrl / embedUrl trong JS
     var directVar = html.match(/(?:defaultUrl|embedUrl|iframeUrl)\s*=\s*["']([^"']+)["']/i);
     if (directVar && directVar[1]) {
         return normalizeUrl(directVar[1]);
     }
 
-    // 3. Tìm iframe hợp lệ
     var iframeRe = /<iframe[^>]+(?:src|data-src)=["']([^"']+)["'][^>]*>/gi;
     while ((match = iframeRe.exec(html)) !== null) {
         var src = normalizeUrl(match[1]);
@@ -395,7 +392,6 @@ function parseMovieDetail(html) {
         var durationMatch = html.match(/Duration:\s*([0-9:]+)/i);
         var duration = durationMatch ? durationMatch[1] : "";
 
-        // Lấy link embed (nếu có) để truyền vào episode.id; fallback về targetUrl
         var embedUrl = extractEmbedFromHtml(html);
         var episodeId = embedUrl || targetUrl;
 
@@ -532,6 +528,19 @@ function parseEmbedResponse(html, sourceUrl) {
                     }
                 });
             }
+        }
+
+        // Nếu trang embed không chứa sẵn link .m3u8/.mp4 tĩnh nhưng có sourceUrl hợp lệ,
+        // trả về chính sourceUrl để WebView mở trang embed
+        if (sourceUrl && /^https?:\/\//i.test(sourceUrl)) {
+            return JSON.stringify({
+                url: sourceUrl,
+                isEmbed: false,
+                headers: {
+                    "Referer": BASE_URL + "/",
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+                }
+            });
         }
 
         return JSON.stringify({ url: "", isEmbed: false });
