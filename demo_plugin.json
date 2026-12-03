@@ -18,7 +18,7 @@
         "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png"
     },
     {
-        "id": "javdock_plugin",
+        "id": "javdock",
         "name": "JAVDOCK",
         "version": "1.0.2",
         "baseUrl": "https://www.javdock.com",
