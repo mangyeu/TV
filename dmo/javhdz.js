@@ -13,7 +13,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javcc_me",
         "name": "JAVCC",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "baseUrl": BASE_URL,
         "iconUrl": ICON_URL,
         "isEnabled": true,
