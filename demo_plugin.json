@@ -4,7 +4,7 @@
     {
         "id": "javcc_me",
         "name": "JAVCC",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "baseUrl": "https://javcc.me",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/javhdz.js",
         "iconUrl": "https://javcc.me/favicon.ico"
