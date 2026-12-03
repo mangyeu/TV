@@ -1,33 +1,30 @@
 // =============================================================================
-// VAAPP Plugin - Stripchat VI (HTML Parser - ES5)
+// VAAPP Plugin - Stripchat (Mobile HTML - ES5)
 // =============================================================================
 
-var BASE_URL = "https://vi.stripchat.global";
-
-// =============================================================================
-// NHÓM 1: CẤU HÌNH (Config & Metadata)
-// =============================================================================
+var BASE_URL = "https://m.stripchat.com";
 
 function getManifest() {
     return JSON.stringify({
         "id": "stripchat_vi",
-        "name": "Stripchat VI",
-        "version": "1.0.1",
+        "name": "Stripchat",
+        "version": "1.0.2",
         "baseUrl": BASE_URL,
-        "iconUrl": BASE_URL + "/favicon.ico",
+        "iconUrl": "https://stripchat.com/favicon.ico",
         "isEnabled": true,
         "isAdult": false,
         "type": "MOVIE",
         "layoutType": "VERTICAL",
-        "playerType": "exoplayer"
+        "playerType": "auto"
     });
 }
 
 function getHomeSections() {
     return JSON.stringify([
-        { slug: "popular", title: "Phổ Biến", type: "Horizontal", path: "" },
-        { slug: "new", title: "Mới Lên Sóng", type: "Horizontal", path: "" },
-        { slug: "hd", title: "Chất Lượng HD", type: "Horizontal", path: "" }
+        { slug: "girls", title: "Nữ", type: "Horizontal", path: "" },
+        { slug: "couples", title: "Cặp Đôi", type: "Horizontal", path: "" },
+        { slug: "men", title: "Nam", type: "Horizontal", path: "" },
+        { slug: "trans", title: "Chuyển Giới", type: "Horizontal", path: "" }
     ]);
 }
 
@@ -41,19 +38,8 @@ function getPrimaryCategories() {
 }
 
 function getFilterConfig() {
-    return JSON.stringify({
-        sort: [
-            { label: "Phổ biến", value: "popular" },
-            { label: "Mới nhất", value: "new" },
-            { label: "HD", value: "hd" }
-        ],
-        category: []
-    });
+    return JSON.stringify({ sort: [], category: [] });
 }
-
-// =============================================================================
-// NHÓM 2: SINH URL (Tải trang HTML trực tiếp, tránh lỗi API 406)
-// =============================================================================
 
 function getUrlList(slug, filtersJson) {
     var filters = {};
@@ -65,24 +51,11 @@ function getUrlList(slug, filtersJson) {
 
     var page = parseInt(filters.page, 10) || 1;
     var cleanSlug = String(slug || "girls").replace(/^\/+|\/+$/g, "");
-
-    var pathMap = {
-        "popular": "girls",
-        "new": "girls/new",
-        "hd": "girls/hd",
-        "girls": "girls",
-        "couples": "couples",
-        "men": "men",
-        "trans": "trans"
-    };
-
-    var targetPath = pathMap[cleanSlug] || cleanSlug;
-    var url = BASE_URL + "/" + targetPath;
+    var url = BASE_URL + "/" + cleanSlug;
 
     if (page > 1) {
-        url += (url.indexOf("?") === -1 ? "?" : "&") + "page=" + page;
+        url += "?page=" + page;
     }
-
     return url;
 }
 
@@ -93,15 +66,11 @@ function getUrlSearch(keyword, filtersJson) {
     } catch (e) {
         filters = {};
     }
-
     var page = parseInt(filters.page, 10) || 1;
-    var q = encodeURIComponent(String(keyword || "").trim());
-    var url = BASE_URL + "/search/" + q;
-
+    var url = BASE_URL + "/search/" + encodeURIComponent(String(keyword || "").trim());
     if (page > 1) {
         url += "?page=" + page;
     }
-
     return url;
 }
 
@@ -116,10 +85,6 @@ function getUrlDetail(slug) {
 function getUrlCategories() { return ""; }
 function getUrlCountries() { return ""; }
 function getUrlYears() { return ""; }
-
-// =============================================================================
-// NHÓM 3: HÀM HỖ TRỢ & PARSER (ES5)
-// =============================================================================
 
 function _normalizeThumb(url) {
     if (!url) return "";
@@ -170,7 +135,6 @@ function _extractBestStreamUrl(text) {
             }
         }
     }
-
     return matches[0];
 }
 
@@ -180,7 +144,7 @@ function parseListResponse(html) {
         var seen = {};
         var content = String(html || "");
 
-        var cardRegex = /<a[^>]*href=["'](?:https?:\/\/vi\.stripchat\.global)?\/([a-zA-Z0-9_-]{2,})["'][^>]*>([\s\S]*?)<\/a>/gi;
+        var cardRegex = /<a[^>]*href=["'](?:https?:\/\/[a-z0-9.-]*stripchat\.[a-z]+)?\/([a-zA-Z0-9_-]{2,})["'][^>]*>([\s\S]*?)<\/a>/gi;
         var match;
 
         while ((match = cardRegex.exec(content)) !== null) {
@@ -198,7 +162,6 @@ function parseListResponse(html) {
 
             var rawThumb = imgMatch[1].split(",")[0].trim().split(" ")[0];
             var posterUrl = _normalizeThumb(_decodeHtmlEntities(rawThumb));
-
             if (!posterUrl || posterUrl.indexOf("data:image") === 0) {
                 continue;
             }
@@ -209,33 +172,18 @@ function parseListResponse(html) {
                 title = _decodeHtmlEntities(titleMatch[1]);
             }
 
-            var isHd = /\bHD\b/i.test(innerHtml);
-
             seen[slug] = true;
             items.push({
                 id: slug,
                 title: title,
                 posterUrl: posterUrl,
-                quality: isHd ? "HD" : "SD"
+                quality: /\bHD\b/i.test(innerHtml) ? "HD" : "SD"
             });
-        }
-
-        var maxPage = 1;
-        var pageRegex = /[?&]page=(\d+)/gi;
-        var pageMatch;
-        while ((pageMatch = pageRegex.exec(content)) !== null) {
-            var p = parseInt(pageMatch[1], 10);
-            if (p > maxPage && p < 500) {
-                maxPage = p;
-            }
         }
 
         return JSON.stringify({
             items: items,
-            pagination: {
-                currentPage: 1,
-                totalPages: maxPage
-            }
+            pagination: { currentPage: 1, totalPages: 1 }
         });
     } catch (e) {
         return JSON.stringify({
@@ -254,7 +202,6 @@ function parseMovieDetail(html) {
         var content = String(html || "");
         var title = "";
         var posterUrl = "";
-        var description = "";
         var streamUrl = _extractBestStreamUrl(content);
 
         var titleMatch = content.match(/<title>([^<]+)<\/title>/i);
@@ -267,34 +214,19 @@ function parseMovieDetail(html) {
             posterUrl = _normalizeThumb(_decodeHtmlEntities(ogImgMatch[1]));
         }
 
-        var descMatch = content.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
-        if (descMatch) {
-            description = _decodeHtmlEntities(descMatch[1]);
-        }
-
-        var canonicalMatch = content.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i);
-        var roomSlug = "live-stream";
-        if (canonicalMatch) {
-            var parts = canonicalMatch[1].replace(/\/+$/, "").split("/");
-            if (parts.length > 0 && parts[parts.length - 1]) {
-                roomSlug = parts[parts.length - 1];
-            }
-        }
-
-        var episodeId = streamUrl || roomSlug;
-
+        var roomSlug = title || "live-stream";
         return JSON.stringify({
             id: roomSlug,
-            title: title || roomSlug,
+            title: roomSlug,
             posterUrl: posterUrl,
             backdropUrl: posterUrl,
-            description: description || "Luồng phát trực tiếp từ Stripchat",
+            description: "Luồng phát trực tiếp từ Stripchat",
             servers: [
                 {
                     name: "Live Stream",
                     episodes: [
                         {
-                            id: episodeId,
+                            id: streamUrl || roomSlug,
                             name: "Xem Trực Tiếp",
                             slug: "live"
                         }
@@ -306,41 +238,24 @@ function parseMovieDetail(html) {
             category: "Live Cam"
         });
     } catch (e) {
-        return JSON.stringify({
-            id: "error",
-            title: "Không thể tải chi tiết",
-            servers: []
-        });
+        return JSON.stringify({ id: "error", title: "Lỗi tải chi tiết", servers: [] });
     }
 }
 
 function parseDetailResponse(html) {
-    try {
-        var content = String(html || "").trim();
-        var streamUrl = "";
-
-        if (content.indexOf("http") === 0 && content.indexOf(".m3u8") !== -1) {
-            streamUrl = content;
-        } else {
-            streamUrl = _extractBestStreamUrl(content);
-        }
-
-        if (streamUrl) {
-            return JSON.stringify({
-                url: streamUrl,
-                mimeType: "application/x-mpegURL",
-                headers: {
-                    "Referer": BASE_URL + "/",
-                    "Origin": BASE_URL
-                },
-                subtitles: []
-            });
-        }
-
-        return JSON.stringify({ url: "", subtitles: [] });
-    } catch (e) {
-        return JSON.stringify({ url: "", subtitles: [] });
+    var streamUrl = _extractBestStreamUrl(html);
+    if (streamUrl) {
+        return JSON.stringify({
+            url: streamUrl,
+            mimeType: "application/x-mpegURL",
+            headers: {
+                "Referer": BASE_URL + "/",
+                "Origin": BASE_URL
+            },
+            subtitles: []
+        });
     }
+    return JSON.stringify({ url: "", subtitles: [] });
 }
 
 function parseEmbedResponse(html, sourceUrl) {
