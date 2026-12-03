@@ -13,7 +13,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javcc_me",
         "name": "JAVCC",
-        "version": "1.0.5",
+        "version": "1.0.7",
         "baseUrl": BASE_URL,
         "iconUrl": ICON_URL,
         "isEnabled": true,
@@ -552,3 +552,80 @@ function parseEmbedResponse(html, sourceUrl) {
 function parseCategoriesResponse(html) { return "[]"; }
 function parseCountriesResponse(html) { return "[]"; }
 function parseYearsResponse(html) { return "[]"; }
+import android.annotation.SuppressLint
+import android.net.Uri
+import android.net.http.SslError
+import android.os.Message
+import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+
+@SuppressLint("SetJavaScriptEnabled")
+fun setupEmbedWebView(
+    webView: WebView,
+    videoUrl: String,
+    referer: String = "https://javcc.me/",
+    userAgent: String = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+) {
+    val allowedHosts = setOf(
+        "javcc.me",
+        "www.javcc.me",
+        "videplay.us",
+        "x.videplay.us",
+        "xx.videplay.us"
+    )
+
+    fun isAllowedUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val lower = url.trim().lowercase()
+        if (lower.startsWith("about:blank") || lower.startsWith("javascript:")) return true
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) return false
+        val host = Uri.parse(url).host?.lowercase() ?: return false
+        return allowedHosts.any { host == it || host.endsWith(".$it") }
+    }
+
+    webView.settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        loadsImagesAutomatically = true
+        mediaPlaybackRequiresUserGesture = false
+        mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        javaScriptCanOpenWindowsAutomatically = false
+        setSupportMultipleWindows(true) // Cần true để onCreateWindow chặn popup sạch sẽ
+        userAgentString = userAgent
+    }
+
+    webView.webChromeClient = object : WebChromeClient() {
+        override fun onCreateWindow(
+            view: WebView?,
+            isDialog: Boolean,
+            isUserGesture: Boolean,
+            resultMsg: Message?
+        ): Boolean {
+            // Chặn toàn bộ cửa sổ/tab popup quảng cáo mở từ window.open hoặc target="_blank"
+            return false
+        }
+    }
+
+    webView.webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+            return !isAllowedUrl(url)
+        }
+
+        override fun onReceivedSslError(
+            view: WebView?,
+            handler: SslErrorHandler?,
+            error: SslError?
+        ) {
+            handler?.proceed()
+        }
+    }
+
+    val headers = mapOf(
+        "Referer" to referer,
+        "User-Agent" to userAgent
+    )
+    webView.loadUrl(videoUrl, headers)
+}
