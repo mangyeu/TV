@@ -1,12 +1,10 @@
 // =============================================================================
-// VAAPP Plugin - JAVDOCK
+// VAAPP Plugin - JAVDOCK (Hoàn chỉnh)
 // =============================================================================
 
 var BASE_URL = "https://www.javdock.com";
-var DEFAULT_HEADERS = {
-    "Referer": BASE_URL + "/",
-    "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-};
+var PLAYER_ORIGIN = "https://video.javdock.com";
+var DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 
 // =============================================================================
 // NHÓM 1: CẤU HÌNH (Config & Metadata)
@@ -14,16 +12,16 @@ var DEFAULT_HEADERS = {
 
 function getManifest() {
     return JSON.stringify({
-        "id": "javdock_plugin",
+        "id": "javdock",
         "name": "JAVDOCK",
-        "version": "1.0.0",
+        "version": "1.0.2",
         "baseUrl": BASE_URL,
         "iconUrl": "https://pics.pornfhd.com/javdock/favicon.ico",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
         "layoutType": "VERTICAL",
-        "playerType": "auto" // "auto" hỗ trợ cả stream trực tiếp lẫn embed/WebView
+        "playerType": "embedtoexoplayer"
     });
 }
 
@@ -41,7 +39,8 @@ function getPrimaryCategories() {
         { name: "Uncensored", slug: "uncensored" },
         { name: "Decensored", slug: "decensored" },
         { name: "English Subtitle", slug: "english-subtitle" },
-        { name: "Amateur", slug: "amateur" }
+        { name: "Amateur", slug: "amateur" },
+        { name: "Censored", slug: "censored" }
     ]);
 }
 
@@ -73,14 +72,15 @@ function getUrlList(slug, filtersJson) {
     }
     var page = filters.page || 1;
 
-    var map = {
+    var categoryPathMap = {
         "uncensored": "/category/uncensored/",
         "decensored": "/category/decensored/",
         "english-subtitle": "/category/english-subtitle/",
-        "amateur": "/v21/category/amateur/"
+        "amateur": "/v21/category/amateur/",
+        "censored": "/v10/category/censored/"
     };
 
-    var path = map[slug] || ("/category/" + slug + "/");
+    var path = categoryPathMap[slug] || ("/category/" + slug + "/");
     return _buildPagedUrl(path, page);
 }
 
@@ -92,6 +92,9 @@ function getUrlSearch(keyword, filtersJson) {
         page = 1;
     }
     var q = encodeURIComponent((keyword || "").trim());
+    if (!q) {
+        return BASE_URL + "/";
+    }
     if (page > 1) {
         return BASE_URL + "/page/" + page + "/?s=" + q;
     }
@@ -145,12 +148,18 @@ function _extractSlugFromUrl(url) {
     return match ? match[1] : url;
 }
 
+function _buildHeaders(referer) {
+    return {
+        "Referer": referer || (BASE_URL + "/"),
+        "User-Agent": DEFAULT_USER_AGENT
+    };
+}
+
 function parseListResponse(html) {
     try {
         var items = [];
         var seen = {};
 
-        // Bắt các card video có thumbnail / link /data-lazy-src hoặc src
         var blockRegex = /<div[^>]*class="[^"]*thumbnail[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/gi;
         var match;
 
@@ -176,7 +185,6 @@ function parseListResponse(html) {
             });
         }
 
-        // Pagination cơ bản nếu có
         var currentPage = 1;
         var totalPages = 1;
         var pageMatch = html.match(/\/page\/(\d+)\//i);
@@ -200,15 +208,7 @@ function parseSearchResponse(html) {
     return parseListResponse(html);
 }
 
-/**
- * Trích xuất thông tin player từ HTML trang chi tiết:
- * - data-ts-live: token mã hóa của luồng phát
- * - data-ts-id: ID video
- * - data-ts-ver: phiên bản player
- * - canonicalUrl: URL trang xem đầy đủ để làm Referer hoặc mở embed khi cần
- */
-function _extractPlayerPayload(html) {
-    var wrapperMatch = html.match(/<div[^>]*id="player-wrapper"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/i);
+function _extractPlayerMeta(html) {
     var wrapperTag = html.match(/<div[^>]*id="player-wrapper"[^>]*>/i);
     var tagStr = wrapperTag ? wrapperTag[0] : html;
 
@@ -216,15 +216,15 @@ function _extractPlayerPayload(html) {
     var tsIdMatch = tagStr.match(/data-ts-id="([^"]*)"/i);
     var tsVerMatch = tagStr.match(/data-ts-ver="([^"]*)"/i);
 
-    var canonicalMatch = html.match(/<link[^>]*rel="canonical"[^>]*href="([^"]+)"/i);
-    var pageUrl = canonicalMatch ? _normalizeUrl(canonicalMatch[1]) : BASE_URL + "/";
+    var canonicalMatch = html.match(/<link[^>]*rel="canonical"[^>]*href="([^"]+)"/i)
+        || html.match(/<meta[^>]*property="og:url"[^>]*content="([^"]+)"/i);
+    var pageUrl = canonicalMatch ? _normalizeUrl(canonicalMatch[1]) : (BASE_URL + "/");
 
     return {
         tsLive: tsLiveMatch ? _decodeHtml(tsLiveMatch[1]) : "",
         tsId: tsIdMatch ? _decodeHtml(tsIdMatch[1]) : "",
         tsVer: tsVerMatch ? _decodeHtml(tsVerMatch[1]) : "1",
-        pageUrl: pageUrl,
-        wrapperHtml: wrapperMatch ? wrapperMatch[1] : ""
+        pageUrl: pageUrl
     };
 }
 
@@ -237,11 +237,9 @@ function parseMovieDetail(html) {
         var posterMatch = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]+)"/i);
         var posterUrl = posterMatch ? _normalizeUrl(posterMatch[1]) : "";
 
-        var canonMatch = html.match(/<link[^>]*rel="canonical"[^>]*href="([^"]+)"/i);
-        var pageUrl = canonMatch ? _normalizeUrl(canonMatch[1]) : "";
-        var slug = _extractSlugFromUrl(pageUrl) || title;
+        var meta = _extractPlayerMeta(html);
+        var slug = _extractSlugFromUrl(meta.pageUrl) || title;
 
-        // Lấy thông tin Code / Date / Time / Pornstars / Studio / Tags
         var codeMatch = html.match(/>Code:<\/span>\s*<span[^>]*>([^<]+)<\/span>/i);
         var dateMatch = html.match(/>Date:<\/span>\s*([^<]+)/i);
         var timeMatch = html.match(/>Time:<\/span>\s*([^<]+)/i);
@@ -272,8 +270,7 @@ function parseMovieDetail(html) {
         if (studioMatch) descParts.push("Studio: " + _decodeHtml(studioMatch[1]));
         if (dateMatch) descParts.push("Date: " + _decodeHtml(dateMatch[1]));
 
-        // episode.id truyền thẳng pageUrl (hoặc slug) để App gọi getUrlDetail -> parseDetailResponse
-        var playId = pageUrl || slug;
+        var playId = meta.pageUrl || slug;
 
         return JSON.stringify({
             id: slug,
@@ -283,7 +280,7 @@ function parseMovieDetail(html) {
             description: descParts.join(" | ") || title,
             servers: [
                 {
-                    name: "JAVDOCK Stream",
+                    name: "JAVDOCK Player",
                     episodes: [
                         {
                             id: playId,
@@ -323,23 +320,18 @@ function parseMovieDetail(html) {
 }
 
 /**
- * Xử lý luồng phát video từ HTML trang chi tiết:
- * 1. Nếu HTML đã chứa sẵn link stream trực tiếp (.m3u8 / .mp4) -> trả về phát ngay.
- * 2. Nếu có iframe embed sẵn -> trả về URL iframe kèm Referer.
- * 3. Với cấu trúc #player-wrapper có `data-ts-live`, `data-ts-id`, `data-ts-ver`:
- *    Token `data-ts-live` được xử lý bởi script phía web (`main.js` / `fun.js`).
- *    Khi App chạy `playerType: "auto"` / `"embed"`, trả về `pageUrl` để WebView/embed
- *    thực thi JS của trang và tải luồng video thực tế thay vì bị kẹt ở bước parse tĩnh.
+ * Xử lý luồng phát từ trang chi tiết:
+ * - Nếu HTML có link trực tiếp (.m3u8 / .mp4) -> trả về phát ngay.
+ * - Nếu có iframe player -> trả về URL iframe kèm Referer.
+ * - Nếu dùng #player-wrapper (data-ts-live, data-ts-id, data-ts-ver) -> trả về pageUrl
+ *   để WebView/embed thực thi JS của trang và kết nối tới video.javdock.com.
  */
-function parseDetailResponse(html) {
+function parseDetailResponse(html, fetchedUrl) {
     try {
-        var payload = _extractPlayerPayload(html);
-        var headers = {
-            "Referer": payload.pageUrl,
-            "User-Agent": DEFAULT_HEADERS["User-Agent"]
-        };
+        var meta = _extractPlayerMeta(html);
+        var pageUrl = meta.pageUrl || fetchedUrl || (BASE_URL + "/");
+        var headers = _buildHeaders(pageUrl);
 
-        // 1. Kiểm tra link stream trực tiếp nếu có xuất hiện trong HTML
         var directStreamMatch = html.match(/(https?:\/\/[^\s"'<>]+\.(?:m3u8|mp4)(?:\?[^\s"'<>]*)?)/i);
         if (directStreamMatch) {
             var directUrl = _normalizeUrl(directStreamMatch[1]);
@@ -352,43 +344,33 @@ function parseDetailResponse(html) {
             });
         }
 
-        // 2. Kiểm tra iframe trực tiếp nếu có
-        var iframeMatch = payload.wrapperHtml.match(/<iframe[^>]*src="([^"]+)"/i) || html.match(/<iframe[^>]*src="([^"]+)"/i);
+        var iframeMatch = html.match(/<iframe[^>]*(?:src|data-src)="([^"]*(?:javdock|player|embed|stream)[^"]*)"/i)
+            || html.match(/<iframe[^>]*src="([^"]+)"/i);
         if (iframeMatch && iframeMatch[1]) {
+            var iframeUrl = _normalizeUrl(iframeMatch[1]);
             return JSON.stringify({
-                url: _normalizeUrl(iframeMatch[1]),
-                headers: headers,
-                subtitles: []
-            });
-        }
-
-        // 3. Trường hợp dùng token động data-ts-live + data-ts-id + data-ts-ver:
-        // Trả về trang chi tiết cho chế độ embed/WebView để JS (main.js/fun.js) khởi tạo player
-        if (payload.tsLive || payload.tsId) {
-            return JSON.stringify({
-                url: payload.pageUrl,
-                headers: headers,
+                url: iframeUrl,
+                headers: _buildHeaders(pageUrl),
                 subtitles: []
             });
         }
 
         return JSON.stringify({
-            url: "",
+            url: pageUrl,
             headers: headers,
             subtitles: []
         });
     } catch (e) {
         return JSON.stringify({
-            url: "",
-            headers: { "Referer": BASE_URL + "/" },
+            url: BASE_URL + "/",
+            headers: _buildHeaders(BASE_URL + "/"),
             subtitles: []
         });
     }
 }
 
 /**
- * Xử lý phản hồi trung gian (nếu luồng của bạn gọi thêm endpoint AJAX/embed).
- * Có thể mở rộng khi bạn bắt được endpoint giải mã `ts-live` từ `main.js` / `fun.js`.
+ * Xử lý phản hồi trung gian (nếu luồng trả về JSON hoặc trang embed chứa stream/iframe).
  */
 function parseEmbedResponse(html, sourceUrl) {
     try {
@@ -396,33 +378,29 @@ function parseEmbedResponse(html, sourceUrl) {
             return JSON.stringify({ url: "", isEmbed: false });
         }
 
-        var referer = sourceUrl || (BASE_URL + "/");
-        var headers = {
-            "Referer": referer,
-            "User-Agent": DEFAULT_HEADERS["User-Agent"]
-        };
+        var referer = sourceUrl || (PLAYER_ORIGIN + "/");
+        var headers = _buildHeaders(referer);
+        var trimmed = html.trim();
 
-        // Nếu response là JSON chứa url/iframe/file
-        if (html.trim().charAt(0) === "{") {
-            var data = JSON.parse(html);
-            var candidate = data.url || data.stream || data.file || data.iframe || data.player || "";
+        if (trimmed.charAt(0) === "{") {
+            var data = JSON.parse(trimmed);
+            var candidate = data.url || data.stream || data.file || data.hls || data.mp4 || data.iframe || data.player || "";
             if (candidate) {
-                var srcMatch = String(candidate).match(/src="([^"]+)"/i);
+                var srcMatch = String(candidate).match(/src=["']([^"']+)["']/i);
                 var finalUrl = _normalizeUrl(srcMatch ? srcMatch[1] : candidate);
-                var isMedia = /\.(m3u8|mp4)(\?|$)/i.test(finalUrl);
+                var isDirectMedia = /\.(m3u8|mp4)(\?|$)/i.test(finalUrl);
                 return JSON.stringify({
                     url: finalUrl,
-                    isEmbed: !isMedia,
+                    isEmbed: !isDirectMedia,
                     mimeType: finalUrl.indexOf(".m3u8") !== -1 ? "application/x-mpegURL" : (finalUrl.indexOf(".mp4") !== -1 ? "video/mp4" : ""),
                     headers: headers
                 });
             }
         }
 
-        // Nếu response là HTML chứa .m3u8 / .mp4 hoặc iframe
-        var streamMatch = html.match(/(https?:\/\/[^\s"'<>]+\.(?:m3u8|mp4)(?:\?[^\s"'<>]*)?)/i);
+        var streamMatch = html.match(/(https?:\/\/[^\s"'<>\\]+\.(?:m3u8|mp4)(?:\?[^\s"'<>\\]*)?)/i);
         if (streamMatch) {
-            var streamUrl = _normalizeUrl(streamMatch[1]);
+            var streamUrl = _normalizeUrl(streamMatch[1].replace(/\\\//g, "/"));
             return JSON.stringify({
                 url: streamUrl,
                 isEmbed: false,
@@ -431,8 +409,8 @@ function parseEmbedResponse(html, sourceUrl) {
             });
         }
 
-        var iframeMatch = html.match(/<iframe[^>]*src="([^"]+)"/i);
-        if (iframeMatch) {
+        var iframeMatch = html.match(/<iframe[^>]*src=["']([^"']+)["']/i);
+        if (iframeMatch && iframeMatch[1]) {
             return JSON.stringify({
                 url: _normalizeUrl(iframeMatch[1]),
                 isEmbed: true,
