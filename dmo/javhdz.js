@@ -1,34 +1,43 @@
 // =============================================================================
-// CONFIGURATION & METADATA - JAVCC.ME
+// VAAPP Plugin: javcc.me (Hoàn chỉnh - ES5)
 // =============================================================================
 
 var BASE_URL = "https://javcc.me";
 var ICON_URL = "https://javcc.me/favicon.ico";
 var DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
+// =============================================================================
+// NHÓM 1: CẤU HÌNH (Config & Metadata)
+// =============================================================================
+
 function getManifest() {
     return JSON.stringify({
         "id": "javcc_me",
         "name": "JAVCC",
-        "version": "1.1.0",
+        "version": "1.1.1",
         "baseUrl": BASE_URL,
         "iconUrl": ICON_URL,
         "isEnabled": true,
         "isAdult": true,
         "type": "VIDEO",
+        "layoutType": "VERTICAL",
         "playerType": "embedtoexoplay"
     });
 }
 
 function getPrimaryCategories() {
+    var defaultHeaders = {
+        "User-Agent": DEFAULT_UA,
+        "Referer": BASE_URL + "/"
+    };
     return JSON.stringify([
-        { name: "Mới Cập Nhật", slug: "" },
-        { name: "Giảm Che", slug: "category/reducing-mosaic" },
-        { name: "Không Che", slug: "category/uncensored" },
-        { name: "Có Che", slug: "category/censored" },
-        { name: "Diễn Viên Nổi Bật", slug: "tag/featured-actress" },
-        { name: "Phụ Nữ Trưởng Thành", slug: "tag/mature-woman" },
-        { name: "Mẹ Kế", slug: "tag/stepmom" }
+        { name: "Mới Cập Nhật", slug: "", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Giảm Che", slug: "category/reducing-mosaic", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Không Che", slug: "category/uncensored", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Có Che", slug: "category/censored", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Diễn Viên Nổi Bật", slug: "tag/featured-actress", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Phụ Nữ Trưởng Thành", slug: "tag/mature-woman", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Mẹ Kế", slug: "tag/stepmom", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders }
     ]);
 }
 
@@ -60,7 +69,7 @@ function getFilterConfig() {
 }
 
 // =============================================================================
-// URL GENERATION
+// NHÓM 2: SINH URL
 // =============================================================================
 
 function normalizeUrl(url) {
@@ -150,7 +159,7 @@ function getUrlCountries() { return BASE_URL + "/"; }
 function getUrlYears() { return BASE_URL + "/"; }
 
 // =============================================================================
-// UTILS & STREAM EXTRACTION
+// NHÓM 3: TIỆN ÍCH & TRÍCH XUẤT LUỒNG
 // =============================================================================
 
 var PluginUtils = {
@@ -340,12 +349,16 @@ var PluginUtils = {
 };
 
 // =============================================================================
-// PARSERS
+// NHÓM 4: PARSERS
 // =============================================================================
 
 function parseListResponse(html) {
     var responseHtml = html || "";
     var paginationHtml = "";
+    var defaultHeaders = {
+        "User-Agent": DEFAULT_UA,
+        "Referer": BASE_URL + "/"
+    };
 
     if (responseHtml.trim().indexOf("{") === 0) {
         try {
@@ -399,6 +412,9 @@ function parseListResponse(html) {
             title: rawTitle,
             posterUrl: thumb,
             backdropUrl: thumb,
+            thumb: thumb,
+            image: thumb,
+            headers: defaultHeaders,
             year: 2026,
             quality: "HD",
             episode_current: duration || "Full",
@@ -454,6 +470,11 @@ function parseMovieDetail(html) {
     try {
         if (!html) return "null";
 
+        var defaultHeaders = {
+            "User-Agent": DEFAULT_UA,
+            "Referer": BASE_URL + "/"
+        };
+
         function getMeta(propOrName) {
             var re = new RegExp(
                 '<meta[^>]+(?:itemprop|property|name)=["\']' + propOrName + '["\'][^>]+content=["\']([^"\']*)["\']',
@@ -469,7 +490,7 @@ function parseMovieDetail(html) {
             title = h1Match ? PluginUtils.cleanText(h1Match[1]) : "";
         }
 
-        var thumb = normalizeUrl(getMeta("thumbnailUrl") || getMeta("og:image"));
+        var thumb = normalizeUrl(getMeta("thumbnailUrl") || getMeta("og:image")) || ICON_URL;
         var contentUrl = getMeta("contentURL") || getMeta("og:url");
         if (!contentUrl) {
             var canon = html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i);
@@ -550,6 +571,9 @@ function parseMovieDetail(html) {
             title: title,
             posterUrl: thumb,
             backdropUrl: thumb,
+            thumb: thumb,
+            image: thumb,
+            headers: defaultHeaders,
             description: description,
             servers: servers,
             quality: "HD",
@@ -631,13 +655,18 @@ function parseEmbedResponse(html, fallbackUrl) {
 }
 
 function parseCategoriesResponse(html) {
+    var defaultHeaders = {
+        "User-Agent": DEFAULT_UA,
+        "Referer": BASE_URL + "/"
+    };
+
     var fallback = [
-        { name: "Giảm Che", slug: "category/reducing-mosaic" },
-        { name: "Không Che", slug: "category/uncensored" },
-        { name: "Có Che", slug: "category/censored" },
-        { name: "Diễn Viên Nổi Bật", slug: "tag/featured-actress" },
-        { name: "Phụ Nữ Trưởng Thành", slug: "tag/mature-woman" },
-        { name: "Mẹ Kế", slug: "tag/stepmom" }
+        { name: "Giảm Che", slug: "category/reducing-mosaic", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Không Che", slug: "category/uncensored", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Có Che", slug: "category/censored", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Diễn Viên Nổi Bật", slug: "tag/featured-actress", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Phụ Nữ Trưởng Thành", slug: "tag/mature-woman", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders },
+        { name: "Mẹ Kế", slug: "tag/stepmom", posterUrl: ICON_URL, thumb: ICON_URL, image: ICON_URL, headers: defaultHeaders }
     ];
 
     if (!html) return JSON.stringify(fallback);
@@ -653,14 +682,25 @@ function parseCategoriesResponse(html) {
         if (/^(?:category|categories|tag|tags|actor|actors|studios|studio)\//i.test(slug)) {
             var name = PluginUtils.cleanText(m[2]);
             if (!name || name.length < 2 || name.length > 60) continue;
+
             var key = slug.toLowerCase();
-            if (!seen[key]) {
-                seen[key] = true;
-                categories.push({
-                    name: name,
-                    slug: slug
-                });
+            if (seen[key]) continue;
+            seen[key] = true;
+
+            var imgMatch = m[2].match(/<img[^>]+(?:data-src|data-lazy-src|data-original|src)=["']([^"']+)["']/i);
+            var poster = (imgMatch && imgMatch[1]) ? normalizeUrl(imgMatch[1]) : ICON_URL;
+            if (!poster || /^data:image/i.test(poster)) {
+                poster = ICON_URL;
             }
+
+            categories.push({
+                name: name,
+                slug: slug,
+                posterUrl: poster,
+                thumb: poster,
+                image: poster,
+                headers: defaultHeaders
+            });
         }
     }
 
