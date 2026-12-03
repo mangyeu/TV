@@ -1,21 +1,26 @@
 // =============================================================================
-// VAAPP Plugin - Stripchat (Mobile HTML - ES5)
+// VAAPP Plugin - Stripchat (No Cookie / Stream Extraction Focus - ES5)
 // =============================================================================
 
-var BASE_URL = "https://m.stripchat.com";
+var BASE_URL = "https://vi.stripchat.global";
+var SESSION_COOKIE = "";
+
+// =============================================================================
+// NHÓM 1: CẤU HÌNH (Config & Metadata)
+// =============================================================================
 
 function getManifest() {
     return JSON.stringify({
         "id": "stripchat_vi",
-        "name": "Stripchat",
-        "version": "1.0.2",
+        "name": "Stripchat VI",
+        "version": "1.0.3",
         "baseUrl": BASE_URL,
-        "iconUrl": "https://stripchat.com/favicon.ico",
+        "iconUrl": BASE_URL + "/favicon.ico",
         "isEnabled": true,
         "isAdult": false,
         "type": "MOVIE",
         "layoutType": "VERTICAL",
-        "playerType": "auto"
+        "playerType": "exoplayer"
     });
 }
 
@@ -38,8 +43,19 @@ function getPrimaryCategories() {
 }
 
 function getFilterConfig() {
-    return JSON.stringify({ sort: [], category: [] });
+    return JSON.stringify({
+        sort: [
+            { label: "Phổ biến", value: "popular" },
+            { label: "Mới nhất", value: "new" },
+            { label: "HD", value: "hd" }
+        ],
+        category: []
+    });
 }
+
+// =============================================================================
+// NHÓM 2: SINH URL
+// =============================================================================
 
 function getUrlList(slug, filtersJson) {
     var filters = {};
@@ -54,8 +70,9 @@ function getUrlList(slug, filtersJson) {
     var url = BASE_URL + "/" + cleanSlug;
 
     if (page > 1) {
-        url += "?page=" + page;
+        url += (url.indexOf("?") === -1 ? "?" : "&") + "page=" + page;
     }
+
     return url;
 }
 
@@ -66,17 +83,24 @@ function getUrlSearch(keyword, filtersJson) {
     } catch (e) {
         filters = {};
     }
+
     var page = parseInt(filters.page, 10) || 1;
-    var url = BASE_URL + "/search/" + encodeURIComponent(String(keyword || "").trim());
+    var q = encodeURIComponent(String(keyword || "").trim());
+    var url = BASE_URL + "/search/" + q;
+
     if (page > 1) {
         url += "?page=" + page;
     }
+
     return url;
 }
 
 function getUrlDetail(slug) {
     var cleanSlug = String(slug || "").replace(/^\/+|\/+$/g, "");
-    if (cleanSlug.indexOf("http") === 0) {
+    if (!cleanSlug) {
+        return BASE_URL;
+    }
+    if (cleanSlug.indexOf("http") === 0 || cleanSlug.indexOf(".m3u8") !== -1 || cleanSlug.indexOf(".mp4") !== -1) {
         return cleanSlug;
     }
     return BASE_URL + "/" + cleanSlug;
@@ -85,6 +109,10 @@ function getUrlDetail(slug) {
 function getUrlCategories() { return ""; }
 function getUrlCountries() { return ""; }
 function getUrlYears() { return ""; }
+
+// =============================================================================
+// NHÓM 3: HÀM HỖ TRỢ TRÍCH XUẤT LUỒNG PHÁT (ES5)
+// =============================================================================
 
 function _normalizeThumb(url) {
     if (!url) return "";
@@ -116,27 +144,70 @@ function _isReservedSlug(slug) {
     return false;
 }
 
-function _extractBestStreamUrl(text) {
-    if (!text) return "";
-    var normalized = String(text)
-        .replace(/\\u002F/gi, "/")
-        .replace(/\\\//g, "/");
+function _buildStreamHeaders() {
+    var headers = {
+        "Referer": BASE_URL + "/",
+        "Origin": BASE_URL
+    };
+    if (SESSION_COOKIE && String(SESSION_COOKIE).replace(/^\s+|\s+$/g, "").length > 0) {
+        headers["Cookie"] = String(SESSION_COOKIE).replace(/^\s+|\s+$/g, "");
+    }
+    return headers;
+}
 
-    var matches = normalized.match(/https?:\/\/[^"'\\\s<>]+\.m3u8[^"'\\\s<>]*/gi);
-    if (!matches || matches.length === 0) {
+function _selectBestUrl(candidates) {
+    if (!candidates || candidates.length === 0) {
         return "";
     }
 
     var preferred = ["master.m3u8", "1080p", "720p"];
     for (var p = 0; p < preferred.length; p++) {
-        for (var i = 0; i < matches.length; i++) {
-            if (matches[i].indexOf(preferred[p]) !== -1) {
-                return matches[i];
+        for (var i = 0; i < candidates.length; i++) {
+            if (candidates[i].indexOf(preferred[p]) !== -1) {
+                return candidates[i];
             }
         }
     }
-    return matches[0];
+
+    return candidates[0];
 }
+
+function _extractDirectStreamUrl(text) {
+    if (!text) return "";
+
+    var normalized = String(text)
+        .replace(/\\u002F/gi, "/")
+        .replace(/\\\//g, "/")
+        .replace(/&amp;/g, "&");
+
+    var matches = normalized.match(/https?:\/\/[^"'\\\s<>]+\.(?:m3u8|mp4)[^"'\\\s<>]*/gi);
+    var candidates = [];
+
+    if (matches && matches.length > 0) {
+        for (var i = 0; i < matches.length; i++) {
+            var cleanUrl = matches[i].replace(/[)\],;]+$/, "");
+            if (cleanUrl) {
+                candidates.push(cleanUrl);
+            }
+        }
+    }
+
+    // Bắt thêm URL stream nằm trong biến cấu hình JSON/script nếu thiếu phần mở rộng cuối
+    var jsonStreamRegex = /"(?:hlsUrl|streamUrl|videoUrl|playlistUrl|masterUrl|src|file)"\s*:\s*"(https?:\/\/[^"]+)"/gi;
+    var m;
+    while ((m = jsonStreamRegex.exec(normalized)) !== null) {
+        var u = m[1].replace(/[)\],;]+$/, "");
+        if (u && (u.indexOf("m3u8") !== -1 || u.indexOf("mp4") !== -1 || u.indexOf("playlist") !== -1)) {
+            candidates.push(u);
+        }
+    }
+
+    return _selectBestUrl(candidates);
+}
+
+// =============================================================================
+// NHÓM 4: PARSER
+// =============================================================================
 
 function parseListResponse(html) {
     try {
@@ -202,7 +273,8 @@ function parseMovieDetail(html) {
         var content = String(html || "");
         var title = "";
         var posterUrl = "";
-        var streamUrl = _extractBestStreamUrl(content);
+        var description = "";
+        var streamUrl = _extractDirectStreamUrl(content);
 
         var titleMatch = content.match(/<title>([^<]+)<\/title>/i);
         if (titleMatch) {
@@ -214,19 +286,35 @@ function parseMovieDetail(html) {
             posterUrl = _normalizeThumb(_decodeHtmlEntities(ogImgMatch[1]));
         }
 
-        var roomSlug = title || "live-stream";
+        var descMatch = content.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+        if (descMatch) {
+            description = _decodeHtmlEntities(descMatch[1]);
+        }
+
+        var roomSlug = "live-stream";
+        var canonicalMatch = content.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i);
+        if (canonicalMatch) {
+            var parts = canonicalMatch[1].replace(/\/+$/, "").split("/");
+            if (parts.length > 0 && parts[parts.length - 1]) {
+                roomSlug = parts[parts.length - 1];
+            }
+        }
+
+        // Nếu trang chi tiết đã có sẵn link .m3u8/.mp4 thì gắn thẳng làm episode.id để phát luôn
+        var episodeId = streamUrl || roomSlug;
+
         return JSON.stringify({
             id: roomSlug,
-            title: roomSlug,
+            title: title || roomSlug,
             posterUrl: posterUrl,
             backdropUrl: posterUrl,
-            description: "Luồng phát trực tiếp từ Stripchat",
+            description: description || "Luồng phát trực tiếp",
             servers: [
                 {
-                    name: "Live Stream",
+                    name: "Direct Stream",
                     episodes: [
                         {
-                            id: streamUrl || roomSlug,
+                            id: episodeId,
                             name: "Xem Trực Tiếp",
                             slug: "live"
                         }
@@ -238,40 +326,57 @@ function parseMovieDetail(html) {
             category: "Live Cam"
         });
     } catch (e) {
-        return JSON.stringify({ id: "error", title: "Lỗi tải chi tiết", servers: [] });
+        return JSON.stringify({
+            id: "error",
+            title: "Lỗi tải chi tiết",
+            servers: []
+        });
     }
 }
 
 function parseDetailResponse(html) {
-    var streamUrl = _extractBestStreamUrl(html);
-    if (streamUrl) {
-        return JSON.stringify({
-            url: streamUrl,
-            mimeType: "application/x-mpegURL",
-            headers: {
-                "Referer": BASE_URL + "/",
-                "Origin": BASE_URL
-            },
-            subtitles: []
-        });
+    try {
+        var content = String(html || "").trim();
+        var streamUrl = "";
+
+        if (content.indexOf("http") === 0 && (content.indexOf(".m3u8") !== -1 || content.indexOf(".mp4") !== -1)) {
+            streamUrl = content;
+        } else {
+            streamUrl = _extractDirectStreamUrl(content);
+        }
+
+        if (streamUrl) {
+            var isMp4 = /\.mp4(\?|$)/i.test(streamUrl);
+            return JSON.stringify({
+                url: streamUrl,
+                mimeType: isMp4 ? "video/mp4" : "application/x-mpegURL",
+                headers: _buildStreamHeaders(),
+                subtitles: []
+            });
+        }
+
+        return JSON.stringify({ url: "", subtitles: [] });
+    } catch (e) {
+        return JSON.stringify({ url: "", subtitles: [] });
     }
-    return JSON.stringify({ url: "", subtitles: [] });
 }
 
 function parseEmbedResponse(html, sourceUrl) {
-    var streamUrl = _extractBestStreamUrl(html);
-    if (streamUrl) {
-        return JSON.stringify({
-            url: streamUrl,
-            isEmbed: false,
-            mimeType: "application/x-mpegURL",
-            headers: {
-                "Referer": BASE_URL + "/",
-                "Origin": BASE_URL
-            }
-        });
+    try {
+        var streamUrl = _extractDirectStreamUrl(html);
+        if (streamUrl) {
+            var isMp4 = /\.mp4(\?|$)/i.test(streamUrl);
+            return JSON.stringify({
+                url: streamUrl,
+                isEmbed: false,
+                mimeType: isMp4 ? "video/mp4" : "application/x-mpegURL",
+                headers: _buildStreamHeaders()
+            });
+        }
+        return JSON.stringify({ url: "", isEmbed: false });
+    } catch (e) {
+        return JSON.stringify({ url: "", isEmbed: false });
     }
-    return JSON.stringify({ url: "", isEmbed: false });
 }
 
 function parseCategoriesResponse(html) { return "[]"; }
