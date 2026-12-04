@@ -10,7 +10,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "tvhay_buzz",
         "name": "TVHAY",
-        "version": "1.5.3",
+        "version": "1.5.4",
         "baseUrl": BASE_URL,
         "iconUrl": "https://tvhay.buzz/favicon.png",
         "isEnabled": true,
@@ -353,34 +353,43 @@ function parseMovieDetail(html) {
         });
     }
 }
-
 function parseDetailResponse(html, fallbackUrl) {
     try {
         var src = String(html || "");
 
-        // 1. Nếu có sẵn link .m3u8 / .mp4 trong trang
         var direct = findStreamUrl(src, BASE_URL);
         if (direct) {
             return JSON.stringify({
                 url: direct,
                 headers: {
                     "User-Agent": DEFAULT_UA,
-                    "Referer": BASE_URL + "/"
+                    "Referer": "https://v15.streamvsmov.com/",
+                    "Origin": "https://v15.streamvsmov.com"
                 },
                 subtitles: [],
                 isEmbed: false
             });
         }
 
-        // 2. Lấy iframe#movie-iframe
         var hostUrl = fallbackUrl || "";
-        var iframeMatch =
-            src.match(/<iframe[^>]*id="movie-iframe"[^>]*src="([^"]+)"/i) ||
-            src.match(/<iframe[^>]*src="([^"]+)"[^>]*id="movie-iframe"/i) ||
-            src.match(/<div class="player-frame">[\s\S]*?<iframe[^>]*src="([^"]+)"/i);
+        var iframePatterns = [
+            /<iframe[^>]*id=["']movie-iframe["'][^>]*src=["']([^"']+)["']/i,
+            /<iframe[^>]*src=["']([^"']+)["'][^>]*id=["']movie-iframe["']/i,
+            /<div[^>]*class=["'][^"']*player-frame[^"']*["'][^>]*>[\s\S]*?<iframe[^>]*src=["']([^"']+)["']/i,
+            /<iframe[^>]*src=["'](https?:\/\/[^"']*streamvsmov\.com\/[^"']+)["']/i,
+            /<iframe[^>]*src=["']([^"']+)["']/i
+        ];
 
-        if (iframeMatch && iframeMatch[1]) {
-            hostUrl = absUrl(iframeMatch[1], "https://v15.streamvsmov.com");
+        for (var i = 0; i < iframePatterns.length; i++) {
+            var m = src.match(iframePatterns[i]);
+            if (m && m[1]) {
+                hostUrl = absUrl(m[1], "https://v15.streamvsmov.com");
+                break;
+            }
+        }
+
+        if (!hostUrl) {
+            return JSON.stringify({ url: "", headers: {}, subtitles: [], isEmbed: false });
         }
 
         var origin = getOrigin(hostUrl, "https://v15.streamvsmov.com");
@@ -389,16 +398,18 @@ function parseDetailResponse(html, fallbackUrl) {
             url: hostUrl,
             headers: {
                 "User-Agent": DEFAULT_UA,
-                "Referer": origin + "/"
+                "Referer": BASE_URL + "/",
+                "Origin": origin
             },
             subtitles: [],
             isEmbed: true,
-            embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.m3u8[^'\"]*)['\"]"
+            embedRegex: "(?:https?:\\/\\/)?[^\\s'\"<>]+\\.m3u8(?:\\?[^\\s'\"<>]*)?"
         });
     } catch (e) {
         return JSON.stringify({ url: fallbackUrl || "", headers: {}, subtitles: [], isEmbed: false });
     }
 }
+
 function parseEmbedResponse(html, fallbackUrl) {
     try {
         var text = String(html || "");
