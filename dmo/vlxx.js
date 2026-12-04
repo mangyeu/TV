@@ -8,13 +8,13 @@ function getManifest() {
     return JSON.stringify({
         id: "vlxx",
         name: "VLXX",
-        version: "1.0.0",
+        version: "1.0.1",
         baseUrl: BASE_URL,
         iconUrl: "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/vlxx.ico",
         isEnabled: true,
         isAdult: true,
         type: "MOVIE",
-        playerType: "exoplayer",
+        playerType: "embedtoexoplay",
         layoutType: "HORIZONTAL"
     });
 }
