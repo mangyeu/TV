@@ -14,7 +14,7 @@ function getManifest() {
     return JSON.stringify({
         id: "tvhay_buzz",
         name: "TVHAY",
-        version: "1.2.0",
+        version: "1.2.1",
         baseUrl: BASE_URL,
         iconUrl: "https://tvhay.buzz/favicon.png",
         isEnabled: true,
@@ -88,12 +88,12 @@ function getUrlSearch(keyword, filtersJson) {
     return BASE_URL + "/index.php?view=ajax-search&keyword=" + encodeURIComponent(keyword || "") + "&page=" + page;
 }
 
-function getUrlDetail(slugOrWatchPath) {
-    var s = String(slugOrWatchPath || "").trim();
+function getUrlDetail(slugOrPath) {
+    var s = String(slugOrPath || "").trim();
     if (!s) return BASE_URL;
     if (/^https?:\/\//i.test(s)) return s;
     s = s.replace(/^\/+/, "");
-    if (s.indexOf("xem/") === 0 || s.indexOf("phim/") === 0) {
+    if (s.indexOf("phim/") === 0 || s.indexOf("xem/") === 0) {
         return BASE_URL + "/" + s;
     }
     return BASE_URL + "/phim/" + s;
@@ -286,10 +286,11 @@ function parseMovieDetail(html) {
 
         var episodes = [];
         var seen = {};
+
+        // 1. Ưu tiên bóc các link /xem/... có thật trên trang
         var epRe = /<a[^>]*href="([^"]*\/xem\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
         var em;
         var idx = 1;
-
         while ((em = epRe.exec(src)) !== null) {
             var href = cleanText(em[1]).replace(/^\/+/, "");
             if (!href || seen[href]) continue;
@@ -301,32 +302,18 @@ function parseMovieDetail(html) {
             idx++;
         }
 
+        // 2. Nếu chưa có link /xem/..., thử tìm nút xem phim trỏ tới /phim/... hoặc /xem/...
         if (episodes.length === 0) {
-            var slugMatch = src.match(/\/(?:phim|xem)\/([^"'/?#]+)/i);
-            if (slugMatch && slugMatch[1]) {
-                var defaultId = "xem/" + slugMatch[1] + "/tap-1?sv=0";
-                episodes.push({ id: defaultId, name: "Tập 1", slug: defaultId });
+            var watchBtn = src.match(/<a[^>]*href="(\/(?:xem|phim)\/[^"]+)"[^>]*>[\s\S]*?(?:xem|phát|play)[\s\S]*?<\/a>/i);
+            if (watchBtn && watchBtn[1]) {
+                var btnHref = cleanText(watchBtn[1]).replace(/^\/+/, "");
+                episodes.push({ id: btnHref, name: "Xem phim", slug: btnHref });
             }
         }
 
         var servers = [];
-        var modeRe = /<button[^>]*class="[^"]*btn-player-mode[^"]*"[^>]*onclick="changePlayerMode\('([^']+)'\)"[^>]*>([^<]+)<\/button>/gi;
-        var mm;
-        while ((mm = modeRe.exec(src)) !== null) {
-            var modeCode = cleanText(mm[1]);
-            var modeLabel = cleanText(mm[2]);
-            var modeEps = [];
-            for (var i = 0; i < episodes.length; i++) {
-                var ep = episodes[i];
-                var sep = ep.id.indexOf("?") !== -1 ? "&" : "?";
-                var idWithMode = ep.id + sep + "mode=" + encodeURIComponent(modeCode);
-                modeEps.push({ id: idWithMode, name: ep.name, slug: idWithMode });
-            }
-            servers.push({ name: modeLabel, episodes: modeEps });
-        }
-
-        if (servers.length === 0 && episodes.length > 0) {
-            servers.push({ name: "H.PRO", episodes: episodes });
+        if (episodes.length > 0) {
+            servers.push({ name: "Server Chính", episodes: episodes });
         }
 
         return JSON.stringify({
@@ -343,6 +330,7 @@ function parseMovieDetail(html) {
         });
     }
 }
+
 
 function parseDetailResponse(html) {
     try {
