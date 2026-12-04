@@ -1,104 +1,95 @@
 // =============================================================================
-// CONFIGURATION & METADATA
+// VAAPP Plugin - VLXXAI
 // =============================================================================
 
 var BASE_URL = "https://vlxxai.com";
 
+// =============================================================================
+// NHÓM 1: CẤU HÌNH (Config & Metadata)
+// =============================================================================
+
 function getManifest() {
     return JSON.stringify({
-        "id": "vlxxai",
+        "id": "vlxxai_plugin",
         "name": "VLXXAI",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "baseUrl": BASE_URL,
-        "iconUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/vlxx.ico",
+        "iconUrl": BASE_URL + "/favicon.ico",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
-        "playerType": "exoplayer",
-        "layoutType": "HORIZONTAL"
+        "layoutType": "VERTICAL",
+        "playerType": "exoplayer"
     });
 }
 
 function getHomeSections() {
     return JSON.stringify([
-        { slug: 'jav', title: 'Phim JAV', type: 'Horizontal', path: 'category' },
-        { slug: 'phim-sex-hay', title: 'Phim Sex Hay', type: 'Horizontal', path: 'category' },
-        { slug: 'vietsub', title: 'Phim Sex Vietsub', type: 'Horizontal', path: 'category' },
-        { slug: 'khong-che', title: 'Không Che', type: 'Horizontal', path: 'category' },
-        { slug: 'home', title: 'Phim Sex Mới', type: 'Grid', path: '' }
+        { slug: "moi-nhat", title: "Mới Nhất", type: "Horizontal", path: "" },
+        { slug: "vietsub", title: "Vietsub", type: "Horizontal", path: "" },
+        { slug: "khong-che", title: "Không Che", type: "Horizontal", path: "" }
     ]);
 }
 
 function getPrimaryCategories() {
     return JSON.stringify([
-        { name: 'JAV', slug: 'jav' },
-        { name: 'Phim Sex Hay', slug: 'phim-sex-hay' },
-        { name: 'Vietsub', slug: 'vietsub' },
-        { name: 'Không Che', slug: 'khong-che' },
-        { name: 'Sex Học Sinh', slug: 'hoc-sinh' },
-        { name: 'Vụng Trộm', slug: 'vung-trom' },
-        { name: 'Phim Cấp 3', slug: 'cap-3' },
-        { name: 'Mỹ - Châu Âu', slug: 'chau-au' },
-        { name: 'XVIDEOS', slug: 'xvideos' },
-        { name: 'XNXX', slug: 'xnxx' },
-        { name: 'XXX', slug: 'xxx' }
+        { name: "Mới Nhất", slug: "moi-nhat" },
+        { name: "Vietsub", slug: "vietsub" },
+        { name: "Không Che", slug: "khong-che" },
+        { name: "Vụng Trộm", slug: "vung-trom" }
     ]);
 }
 
 function getFilterConfig() {
-    return JSON.stringify({});
+    return JSON.stringify({ sort: [], category: [] });
 }
 
 // =============================================================================
-// URL GENERATION
+// NHÓM 2: SINH URL
 // =============================================================================
 
 function normalizeUrl(url) {
     if (!url) return "";
-    url = url.trim();
-    if (url.indexOf("http://") === 0 || url.indexOf("https://") === 0) {
-        return url;
-    }
-    if (url.indexOf("//") === 0) {
-        return "https:" + url;
-    }
-    if (url.charAt(0) !== "/") {
-        url = "/" + url;
-    }
-    return BASE_URL + url;
+    url = String(url).replace(/^\s+|\s+$/g, "");
+    if (url.indexOf("//") === 0) return "https:" + url;
+    if (url.indexOf("http://") === 0 || url.indexOf("https://") === 0) return url;
+    if (url.charAt(0) === "/") return BASE_URL + url;
+    return BASE_URL + "/" + url;
 }
 
 function getUrlList(slug, filtersJson) {
-    var filters = JSON.parse(filtersJson || "{}");
+    var filters = {};
+    try {
+        filters = JSON.parse(filtersJson || "{}");
+    } catch (e) {
+        filters = {};
+    }
     var page = filters.page || 1;
-
-    if (!slug || slug === 'home') {
-        if (page > 1) {
-            return BASE_URL + "/new/" + page + "/";
-        }
-        return BASE_URL + "/";
-    }
-
     if (page > 1) {
-        return BASE_URL + "/" + slug + "/" + page + "/";
+        return BASE_URL + "/" + slug + "?page=" + page;
     }
-    return BASE_URL + "/" + slug + "/";
+    return BASE_URL + "/" + slug;
 }
 
 function getUrlSearch(keyword, filtersJson) {
-    var filters = JSON.parse(filtersJson || "{}");
-    var page = filters.page || 1;
-    var safeKeyword = encodeURIComponent((keyword || "").trim().replace(/\s+/g, '-'));
-    var url = BASE_URL + "/search/" + safeKeyword + "/";
-    if (page > 1) {
-        url = BASE_URL + "/search/" + safeKeyword + "/" + page + "/";
+    var page = 1;
+    try {
+        page = JSON.parse(filtersJson || "{}").page || 1;
+    } catch (e) {
+        page = 1;
     }
-    return url;
+    var q = encodeURIComponent(keyword || "");
+    if (page > 1) {
+        return BASE_URL + "/?s=" + q + "&page=" + page;
+    }
+    return BASE_URL + "/?s=" + q;
 }
 
 function getUrlDetail(slug) {
-    if (!slug) return "";
-    return normalizeUrl(slug);
+    if (!slug) return BASE_URL;
+    if (slug.indexOf("http") === 0) return slug;
+    if (slug.charAt(0) === "/") return BASE_URL + slug;
+    return BASE_URL + "/" + slug;
 }
 
 function getUrlCategories() { return ""; }
@@ -106,64 +97,90 @@ function getUrlCountries() { return ""; }
 function getUrlYears() { return ""; }
 
 // =============================================================================
-// PARSERS
+// NHÓM 3: PARSER (ES5)
 // =============================================================================
 
-function parseListResponse(html) {
-    var items = [];
-    var blocks = html.split('class="video-item"');
+function decodeHtmlEntities(str) {
+    if (!str) return "";
+    return String(str)
+        .replace(/&amp;/g, "&")
+        .replace(/&quot;/g, '"')
+        .replace(/&#039;/g, "'")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/^\s+|\s+$/g, "");
+}
 
-    for (var i = 1; i < blocks.length; i++) {
-        var block = blocks[i];
-
-        var linkMatch = block.match(/href=["']([^"']+)["']/i);
-        var link = linkMatch ? normalizeUrl(linkMatch[1]) : "";
-
-        var titleMatch = block.match(/title=["']([^"']+)["']/i);
-        var title = titleMatch ? titleMatch[1] : "";
-
-        var thumbMatch = block.match(/data-original=["']([^"']+)["']/i);
-        if (!thumbMatch) {
-            thumbMatch = block.match(/<img[^>]*src=["']([^"']+)["']/i);
+function extractTotalPages(html, currentPage) {
+    var maxPage = currentPage || 1;
+    var pageRegex = /[?&]page=(\d+)|\/page\/(\d+)/g;
+    var m;
+    while ((m = pageRegex.exec(html)) !== null) {
+        var p = parseInt(m[1] || m[2], 10);
+        if (!isNaN(p) && p > maxPage) {
+            maxPage = p;
         }
-        var thumb = thumbMatch ? normalizeUrl(thumbMatch[1]) : "";
+    }
+    return maxPage;
+}
 
-        if (thumb && thumb.indexOf("data:image") === 0) thumb = "";
+function parseListResponse(html) {
+    try {
+        var items = [];
+        var seen = {};
 
-        if (link && title) {
+        // Khớp thẻ <a> chứa link video/bài viết, ảnh poster và tiêu đề
+        var cardRegex = /<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+        var match;
+        while ((match = cardRegex.exec(html)) !== null) {
+            var rawHref = match[1];
+            var innerHtml = match[2];
+
+            if (!rawHref || rawHref === "#" || rawHref.indexOf("javascript:") === 0) continue;
+            if (/\/(category|tag|page|tim-kiem|search)(\/|\?|$)/i.test(rawHref)) continue;
+
+            var imgMatch = innerHtml.match(/<img[^>]+(?:data-src|data-lazy-src|src)=["']([^"']+)["'][^>]*>/i);
+            var titleMatch = innerHtml.match(/(?:title|alt)=["']([^"']+)["']/i) ||
+                             innerHtml.match(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/i);
+
+            if (!imgMatch && !titleMatch) continue;
+
+            var fullUrl = normalizeUrl(rawHref);
+            var slug = fullUrl.replace(BASE_URL, "").replace(/^\/+|\/+$/g, "");
+            if (!slug || seen[slug]) continue;
+            seen[slug] = true;
+
+            var posterUrl = imgMatch ? normalizeUrl(imgMatch[1]) : "";
+            var rawTitle = titleMatch ? titleMatch[1].replace(/<[^>]+>/g, "") : slug;
+            var title = decodeHtmlEntities(rawTitle);
+
             items.push({
-                id: link,
-                title: title.replace(/<[^>]+>/g, '').trim(),
-                posterUrl: thumb,
-                backdropUrl: thumb,
-                year: 0
+                id: slug,
+                title: title,
+                posterUrl: posterUrl
             });
         }
-    }
 
-    var currentPage = 1;
-    var totalPages = 1;
-
-    var cpMatch = html.match(/<a[^>]*class=["'][^"']*active[^"']*["'][^>]*data-page=["'](\d+)["']/i);
-    if (cpMatch) {
-        currentPage = parseInt(cpMatch[1], 10);
-    }
-
-    var lpRegex = /<a[^>]*data-page=["'](\d+)["'][^>]*>[0-9]+<\/a>/gi;
-    var lpMatch;
-    while ((lpMatch = lpRegex.exec(html)) !== null) {
-        var pageNum = parseInt(lpMatch[1], 10);
-        if (pageNum > totalPages) totalPages = pageNum;
-    }
-    if (currentPage > totalPages) totalPages = currentPage;
-
-    return JSON.stringify({
-        items: items,
-        pagination: {
-            currentPage: currentPage,
-            totalPages: totalPages
+        var currentPage = 1;
+        var pageMatch = html.match(/(?:class=["'][^"']*current[^"']*["'][^>]*>|page[=\/])(\d+)/i);
+        if (pageMatch) {
+            var pNum = parseInt(pageMatch[1], 10);
+            if (!isNaN(pNum) && pNum > 0) currentPage = pNum;
         }
-    });
+
+        return JSON.stringify({
+            items: items,
+            pagination: {
+                currentPage: currentPage,
+                totalPages: extractTotalPages(html, currentPage)
+            }
+        });
+    } catch (e) {
+        return JSON.stringify({
+            items: [],
+            pagination: { currentPage: 1, totalPages: 1 }
+        });
+    }
 }
 
 function parseSearchResponse(html) {
@@ -172,247 +189,169 @@ function parseSearchResponse(html) {
 
 function parseMovieDetail(html) {
     try {
-        var titleMatch = html.match(/<h1[^>]*page-title[^>]*>([\s\S]*?)<\/h1>/i)
-            || html.match(/<h2[^>]*page-title[^>]*>([\s\S]*?)<\/h2>/i)
-            || html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-        var title = titleMatch ? titleMatch[1].replace(/<[^>]+>/g, '').trim() : "";
+        var h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+        var ogTitleMatch = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+        var title = decodeHtmlEntities(
+            (h1Match ? h1Match[1].replace(/<[^>]+>/g, "") : (ogTitleMatch ? ogTitleMatch[1] : "Video"))
+        );
 
-        var descMatch = html.match(/<div[^>]*class=["']video-description["'][^>]*>([\s\S]*?)<\/div>/i);
-        var description = descMatch ? descMatch[1].replace(/<[^>]+>/g, '').trim() : "";
+        var ogImgMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+        var posterUrl = ogImgMatch ? normalizeUrl(ogImgMatch[1]) : "";
 
-        var codeMatch = html.match(/<span[^>]*class=["']video-code["'][^>]*>([\s\S]*?)<\/span>/i);
-        var code = codeMatch ? codeMatch[1].replace(/<[^>]+>/g, '').trim() : "";
+        var descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+        var description = descMatch ? decodeHtmlEntities(descMatch[1]) : "";
 
-        if (code && title) {
-            title = "(" + code + ") " + title;
+        // Tìm link stream trực tiếp (.m3u8 / .mp4) hoặc iframe/embed để truyền vào episode.id
+        var directStream = html.match(/(https?:\/\/[^"'\s<>]+\.(?:m3u8|mp4)(?:\?[^"'\s<>]*)?)/i);
+        var iframeMatch = html.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+        var sourceMatch = html.match(/<source[^>]+src=["']([^"']+)["']/i);
+
+        var episodeTarget = "";
+        if (directStream) {
+            episodeTarget = directStream[1];
+        } else if (sourceMatch) {
+            episodeTarget = normalizeUrl(sourceMatch[1]);
+        } else if (iframeMatch) {
+            episodeTarget = normalizeUrl(iframeMatch[1]);
+        } else {
+            episodeTarget = html;
         }
-
-        var ogImg = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i);
-        var posterUrl = ogImg ? normalizeUrl(ogImg[1]) : "";
-
-        var castsArr = [];
-        var castRegex = /<div[^>]*class=["']actress-tag["'][^>]*><a[^>]*>([\s\S]*?)<\/a>/gi;
-        var castMatch;
-        while ((castMatch = castRegex.exec(html)) !== null) {
-            castsArr.push(castMatch[1].replace(/<[^>]+>/g, '').trim());
-        }
-
-        var categoriesArr = [];
-        var catSectionMatch = html.match(/<div[^>]*class=["']category-tag["'][^>]*>([\s\S]*?)<\/div>/i);
-        if (catSectionMatch) {
-            var catSection = catSectionMatch[1];
-            var catRegex = /<a[^>]*>([\s\S]*?)<\/a>/gi;
-            var cmMatch;
-            while ((cmMatch = catRegex.exec(catSection)) !== null) {
-                categoriesArr.push(cmMatch[1].replace(/<[^>]+>/g, '').trim());
-            }
-        }
-
-        var rawServers = [];
-        var seenServerIds = {};
-
-        var canonicalMatch = html.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
-            || html.match(/<meta[^>]*property=["']og:url["'][^>]*content=["']([^"']+)["']/i);
-        var pageUrl = canonicalMatch ? normalizeUrl(canonicalMatch[1]) : BASE_URL;
-
-        var serverRegex = /onclick=["']server\((\d+),\s*(\d+)\)["']/gi;
-        var srvMatch;
-
-        while ((srvMatch = serverRegex.exec(html)) !== null) {
-            var serverId = srvMatch[1];
-            if (!seenServerIds[serverId]) {
-                seenServerIds[serverId] = true;
-                rawServers.push({
-                    id: serverId,
-                    name: serverId === "2" ? "Server #2 (Ưu tiên)" : "Server #" + serverId,
-                    episodes: [{
-                        id: pageUrl + "#s" + serverId,
-                        name: "Full",
-                        slug: "full-s" + serverId
-                    }]
-                });
-            }
-        }
-
-        if (rawServers.length === 0 && pageUrl) {
-            rawServers.push({
-                id: "2",
-                name: "Server #2 (Ưu tiên)",
-                episodes: [{
-                    id: pageUrl + "#s2",
-                    name: "Full",
-                    slug: "full-s2"
-                }]
-            });
-        }
-
-        rawServers.sort(function (a, b) {
-            if (a.id === "2" && b.id !== "2") return -1;
-            if (b.id === "2" && a.id !== "2") return 1;
-            return parseInt(a.id, 10) - parseInt(b.id, 10);
-        });
-
-        var servers = rawServers.map(function (srv) {
-            return {
-                name: srv.name,
-                episodes: srv.episodes
-            };
-        });
 
         return JSON.stringify({
-            id: "",
-            title: title.replace(/<[^>]+>/g, '').trim(),
+            id: title,
+            title: title,
             posterUrl: posterUrl,
             backdropUrl: posterUrl,
             description: description,
-            servers: servers,
+            servers: [
+                {
+                    name: "Server HD",
+                    episodes: [
+                        {
+                            id: episodeTarget,
+                            name: "Full",
+                            slug: "full"
+                        }
+                    ]
+                }
+            ],
             quality: "HD",
-            lang: "Vietsub",
-            year: 0,
-            rating: 0,
-            casts: castsArr.join(", "),
+            year: 2026,
+            rating: 8.0,
+            status: "Full",
+            duration: "",
+            casts: "",
             director: "",
-            country: "",
-            category: categoriesArr.join(", "),
-            status: code || "Full"
+            category: ""
         });
-
     } catch (e) {
-        return "null";
+        return JSON.stringify({
+            id: "",
+            title: "",
+            posterUrl: "",
+            backdropUrl: "",
+            description: "",
+            servers: []
+        });
     }
 }
 
-// =============================================================================
-// STREAM RESOLUTION (3-step: detail page -> AJAX POST -> embed page)
-// =============================================================================
+function pickBestStreamUrl(text) {
+    if (!text) return "";
 
-function parseDetailResponse(html, fetchedUrl) {
+    // Ưu tiên master.m3u8 hoặc 1080p / 720p nếu có nhiều lựa chọn
+    var masterMatch = text.match(/(https?:\/\/[^"'\s<>\\]+master\.m3u8[^"'\s<>\\]*)/i);
+    if (masterMatch) return masterMatch[1].replace(/\\\//g, "/");
+
+    var hdMatch = text.match(/(https?:\/\/[^"'\s<>\\]+(?:1080|720)[^"'\s<>\\]*\.(?:m3u8|mp4)[^"'\s<>\\]*)/i);
+    if (hdMatch) return hdMatch[1].replace(/\\\//g, "/");
+
+    var anyStream = text.match(/(https?:\/\/[^"'\s<>\\]+\.(?:m3u8|mp4)[^"'\s<>\\]*)/i);
+    if (anyStream) return anyStream[1].replace(/\\\//g, "/");
+
+    return "";
+}
+
+function parseDetailResponse(html) {
     try {
-        var dataIdMatch = html.match(/data-id=["'](\d+)["']/i);
-        var videoId = dataIdMatch ? dataIdMatch[1] : "";
+        var unescaped = String(html).replace(/\\\//g, "/");
+        var streamUrl = pickBestStreamUrl(unescaped);
 
-        if (!videoId && fetchedUrl) {
-            var urlIdMatch = fetchedUrl.match(/\/(\d+)\/?(?:#|$)/);
-            if (urlIdMatch) videoId = urlIdMatch[1];
+        if (streamUrl) {
+            var isHls = streamUrl.indexOf(".m3u8") !== -1;
+            return JSON.stringify({
+                url: streamUrl,
+                headers: {
+                    "Referer": BASE_URL + "/",
+                    "Origin": BASE_URL
+                },
+                subtitles: [],
+                isEmbed: false,
+                mimeType: isHls ? "application/x-mpegURL" : "video/mp4"
+            });
         }
 
-        if (!videoId) {
-            return JSON.stringify({ url: "", isEmbed: false, headers: {} });
+        // Nếu chưa có link trực tiếp, thử lấy iframe/embed để đi qua parseEmbedResponse
+        var iframeMatch = unescaped.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+        if (iframeMatch && iframeMatch[1]) {
+            var embedUrl = normalizeUrl(iframeMatch[1]);
+            return JSON.stringify({
+                url: embedUrl,
+                headers: {
+                    "Referer": BASE_URL + "/"
+                },
+                subtitles: [],
+                isEmbed: true
+            });
         }
-
-        var serverId = "2";
-        if (fetchedUrl) {
-            var fragMatch = fetchedUrl.match(/#s(\d+)/);
-            if (fragMatch) serverId = fragMatch[1];
-        }
-
-        var deviceMatch = html.match(/deviceType\s*=\s*['"](\w+)['"]/i);
-        var deviceType = deviceMatch ? deviceMatch[1] : "mobile";
-        var vlxxServer = (deviceType === "desktop") ? "1" : "2";
 
         return JSON.stringify({
-            url: BASE_URL + "/ajax.php",
-            isEmbed: true,
-            postBody: "vlxx_server=" + vlxxServer + "&id=" + videoId + "&server=" + serverId,
+            url: "",
             headers: {
                 "Referer": BASE_URL + "/"
-            }
+            },
+            subtitles: [],
+            isEmbed: false
         });
-    } catch (error) {
-        return JSON.stringify({ url: "", isEmbed: false, headers: {} });
-    }
-}
-
-function parseEmbedResponse(html, url) {
-    try {
-        // === CASE 1: AJAX JSON response (chứa "player" key) ===
-        if (html.indexOf('"player"') !== -1) {
-            try {
-                var jsonObj = JSON.parse(html);
-                if (jsonObj && jsonObj.player) {
-                    var playerHtml = jsonObj.player;
-                    var srcMatch = playerHtml.match(/src=["']([^"']+)["']/i);
-                    if (srcMatch) {
-                        return JSON.stringify({
-                            url: normalizeUrl(srcMatch[1]),
-                            isEmbed: true,
-                            headers: {
-                                "Referer": BASE_URL + "/"
-                            }
-                        });
-                    }
-                }
-            } catch (parseErr) {
-                var cleaned = html.replace(/\\\//g, '/');
-                var iframeMatch = cleaned.match(/src=(?:\\\\)?["'](https?:\/\/[^"'\\]+)(?:\\\\)?["']/i);
-                if (iframeMatch) {
-                    return JSON.stringify({
-                        url: iframeMatch[1],
-                        isEmbed: true,
-                        headers: {
-                            "Referer": BASE_URL + "/"
-                        }
-                    });
-                }
-            }
-        }
-
-        // === CASE 2: Embed page HTML (JWPlayer with .vl sources) ===
-        var fileMatch = html.match(/"file"\s*:\s*"(https?[^"]+\.vl[^"]*)"/i);
-        if (fileMatch) {
-            return JSON.stringify({
-                url: fileMatch[1],
-                isEmbed: false,
-                mimeType: "application/x-mpegURL",
-                headers: {
-                    "Referer": "https://play.vlstream.net/"
-                }
-            });
-        }
-
-        var sourcesMatch = html.match(/sources\s*:\s*(\[[^\]]+\])/i);
-        if (sourcesMatch) {
-            try {
-                var sources = JSON.parse(sourcesMatch[1]);
-                if (sources && sources.length > 0 && sources[0].file) {
-                    return JSON.stringify({
-                        url: sources[0].file,
-                        isEmbed: false,
-                        mimeType: sources[0].type === 'hls' ? 'application/x-mpegURL' : '',
-                        headers: {
-                            "Referer": "https://play.vlstream.net/"
-                        }
-                    });
-                }
-            } catch (e) {
-                var regexFile = sourcesMatch[1].match(/"file"\s*:\s*"([^"]+)"/i);
-                if (regexFile) {
-                    return JSON.stringify({
-                        url: regexFile[1],
-                        isEmbed: false,
-                        mimeType: "application/x-mpegURL",
-                        headers: {
-                            "Referer": "https://play.vlstream.net/"
-                        }
-                    });
-                }
-            }
-        }
-
-        var vlMatch = html.match(/(https?:\/\/[^\s"'\\]+\.vl[^\s"'\\]*)/i);
-        if (vlMatch) {
-            return JSON.stringify({
-                url: vlMatch[1],
-                isEmbed: false,
-                mimeType: "application/x-mpegURL",
-                headers: {
-                    "Referer": "https://play.vlstream.net/"
-                }
-            });
-        }
-
-        return JSON.stringify({ url: "", isEmbed: false, headers: {} });
     } catch (e) {
-        return JSON.stringify({ url: "", isEmbed: false, headers: {} });
+        return JSON.stringify({ url: "", isEmbed: false });
     }
 }
+
+function parseEmbedResponse(html, sourceUrl) {
+    try {
+        var unescaped = String(html).replace(/\\\//g, "/");
+        var streamUrl = pickBestStreamUrl(unescaped);
+
+        if (streamUrl) {
+            var isHls = streamUrl.indexOf(".m3u8") !== -1;
+            return JSON.stringify({
+                url: streamUrl,
+                headers: {
+                    "Referer": sourceUrl || (BASE_URL + "/")
+                },
+                isEmbed: false,
+                mimeType: isHls ? "application/x-mpegURL" : "video/mp4"
+            });
+        }
+
+        var nextIframe = unescaped.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+        if (nextIframe && nextIframe[1]) {
+            return JSON.stringify({
+                url: normalizeUrl(nextIframe[1]),
+                headers: {
+                    "Referer": sourceUrl || (BASE_URL + "/")
+                },
+                isEmbed: true
+            });
+        }
+
+        return JSON.stringify({ url: "", isEmbed: false });
+    } catch (e) {
+        return JSON.stringify({ url: "", isEmbed: false });
+    }
+}
+
+function parseCategoriesResponse(html) { return "[]"; }
+function parseCountriesResponse(html) { return "[]"; }
+function parseYearsResponse(html) { return "[]"; }
