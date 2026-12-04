@@ -1,32 +1,32 @@
 // =============================================================================
 // VAAPP Plugin - TVHAY (tvhay.buzz)
-// Sắp xếp tập tăng dần (1 -> N) & tối ưu xử lý link phát tránh màn hình đen
+// Áp dụng cơ chế embedtoexoplay + sort tập tăng dần (1 -> N) cho QuickJS
 // =============================================================================
 
 var BASE_URL = "https://tvhay.buzz";
-var DEFAULT_UA = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+var DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 function getManifest() {
     return JSON.stringify({
-        id: "tvhay_buzz",
-        name: "TVHAY",
-        version: "1.5.0",
-        baseUrl: BASE_URL,
-        iconUrl: "https://tvhay.buzz/favicon.png",
-        isEnabled: true,
-        isAdult: false,
-        type: "MOVIE",
-        layoutType: "VERTICAL",
-        playerType: "embedtoexoplay"
+        "id": "tvhay_buzz",
+        "name": "TVHAY",
+        "version": "1.5.1",
+        "baseUrl": BASE_URL,
+        "iconUrl": "https://tvhay.buzz/favicon.png",
+        "isEnabled": true,
+        "isAdult": false,
+        "type": "MOVIE",
+        "layoutType": "VERTICAL",
+        "playerType": "embedtoexoplay"
     });
 }
 
 function getHomeSections() {
     return JSON.stringify([
+        { slug: "phim-moi", title: "Mới Cập Nhật", type: "Horizontal", path: "" },
         { slug: "phim-bo", title: "Phim Bộ Mới", type: "Horizontal", path: "" },
         { slug: "phim-le", title: "Phim Lẻ Mới", type: "Horizontal", path: "" },
-        { slug: "short-drama", title: "Short Drama", type: "Horizontal", path: "" },
-        { slug: "phim-moi", title: "Mới Cập Nhật", type: "Gird", path: "" }
+        { slug: "short-drama", title: "Short Drama", type: "Horizontal", path: "" }
     ]);
 }
 
@@ -65,7 +65,7 @@ function getUrlList(slug, filtersJson) {
     var page = 1;
     try {
         var f = JSON.parse(filtersJson || "{}");
-        if (f && f.page) page = Number(f.page) || 1;
+        if (f && f.page) page = parseInt(f.page, 10) || 1;
     } catch (e) {}
     var clean = String(slug || "").replace(/^\/+/, "");
     return BASE_URL + "/" + clean + (page > 1 ? "?page=" + page : "");
@@ -75,7 +75,7 @@ function getUrlSearch(keyword, filtersJson) {
     var page = 1;
     try {
         var f = JSON.parse(filtersJson || "{}");
-        if (f && f.page) page = Number(f.page) || 1;
+        if (f && f.page) page = parseInt(f.page, 10) || 1;
     } catch (e) {}
     return BASE_URL + "/index.php?view=ajax-search&keyword=" + encodeURIComponent(keyword || "") + "&page=" + page;
 }
@@ -122,41 +122,31 @@ function absUrl(url, origin) {
     return u.charAt(0) === "/" ? (base + u) : (base + "/" + u);
 }
 
-/**
- * Rút trích số thứ tự tập để sắp xếp 1 -> N
- */
 function extractEpisodeNumber(label, href, fallbackIndex) {
     var mLabel = String(label || "").match(/(\d+)/);
-    if (mLabel && mLabel[1]) {
-        return parseInt(mLabel[1], 10);
-    }
+    if (mLabel && mLabel[1]) return parseInt(mLabel[1], 10);
     var mHref = String(href || "").match(/tap[-_]?(\d+)/i);
-    if (mHref && mHref[1]) {
-        return parseInt(mHref[1], 10);
-    }
+    if (mHref && mHref[1]) return parseInt(mHref[1], 10);
     return fallbackIndex;
 }
 
-/**
- * Sắp xếp mảng tập theo thứ tự từ nhỏ đến lớn
- */
-function sortEpisodesAscending(episodes) {
-    var list = episodes.slice(0);
+function sortEpisodesAscending(rawEpisodes) {
+    var list = rawEpisodes.slice(0);
     list.sort(function(a, b) {
         var na = (typeof a._epNum === "number") ? a._epNum : 999999;
         var nb = (typeof b._epNum === "number") ? b._epNum : 999999;
         if (na !== nb) return na - nb;
         return (a._order || 0) - (b._order || 0);
     });
-    var cleaned = [];
+    var result = [];
     for (var i = 0; i < list.length; i++) {
-        cleaned.push({
+        result.push({
             id: list[i].id,
             name: list[i].name,
             slug: list[i].slug
         });
     }
-    return cleaned;
+    return result;
 }
 
 function findStreamUrl(text, origin) {
@@ -171,36 +161,9 @@ function findStreamUrl(text, origin) {
     ];
     for (var i = 0; i < regs.length; i++) {
         var m = s.match(regs[i]);
-        if (m && m[1]) {
-            return absUrl(m[1], origin);
-        }
+        if (m && m[1]) return absUrl(m[1], origin);
     }
     return "";
-}
-
-function makePlayerPayload(url, referer, isEmbed) {
-    var finalUrl = String(url || "").replace(/^\s+|\s+$/g, "");
-    if (!finalUrl) {
-        return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
-    }
-    var origin = getOrigin(referer, "https://v15.streamvsmov.com");
-    var lower = finalUrl.toLowerCase();
-    var mime = "";
-    if (!isEmbed) {
-        if (lower.indexOf(".m3u8") !== -1) mime = "application/x-mpegURL";
-        else if (lower.indexOf(".mp4") !== -1) mime = "video/mp4";
-    }
-    return JSON.stringify({
-        url: finalUrl,
-        isEmbed: !!isEmbed,
-        mimeType: mime,
-        headers: {
-            "Referer": referer || (origin + "/"),
-            "Origin": origin,
-            "User-Agent": DEFAULT_UA
-        },
-        subtitles: []
-    });
 }
 
 function parseListResponse(html) {
@@ -391,79 +354,78 @@ function parseMovieDetail(html) {
     }
 }
 
-function parseDetailResponse(html) {
+function parseDetailResponse(html, fallbackUrl) {
     try {
         var src = String(html || "");
 
-        // 1. Ưu tiên link .m3u8 / .mp4 nếu xuất hiện sẵn trong HTML trang xem
+        // 1. Nếu có sẵn link .m3u8 / .mp4 trong trang
         var direct = findStreamUrl(src, BASE_URL);
         if (direct) {
-            return makePlayerPayload(direct, BASE_URL + "/", false);
+            return JSON.stringify({
+                url: direct,
+                headers: {
+                    "User-Agent": DEFAULT_UA,
+                    "Referer": BASE_URL + "/"
+                },
+                subtitles: [],
+                isEmbed: false
+            });
         }
 
         // 2. Lấy iframe#movie-iframe
+        var hostUrl = fallbackUrl || "";
         var iframeMatch =
             src.match(/<iframe[^>]*id="movie-iframe"[^>]*src="([^"]+)"/i) ||
             src.match(/<iframe[^>]*src="([^"]+)"[^>]*id="movie-iframe"/i) ||
             src.match(/<div class="player-frame">[\s\S]*?<iframe[^>]*src="([^"]+)"/i);
 
-        if (!iframeMatch || !iframeMatch[1]) {
-            return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
+        if (iframeMatch && iframeMatch[1]) {
+            hostUrl = absUrl(iframeMatch[1], "https://v15.streamvsmov.com");
         }
 
-        var embedUrl = absUrl(iframeMatch[1], "https://v15.streamvsmov.com");
-        var isEmbed = embedUrl.indexOf("streamvsmov.com") !== -1 || embedUrl.indexOf("embed") !== -1;
+        var origin = getOrigin(hostUrl, "https://v15.streamvsmov.com");
 
-        return makePlayerPayload(embedUrl, BASE_URL + "/", isEmbed);
+        return JSON.stringify({
+            url: hostUrl,
+            headers: {
+                "User-Agent": DEFAULT_UA,
+                "Referer": origin + "/"
+            },
+            subtitles: [],
+            isEmbed: true,
+            embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.m3u8[^'\"]*)['\"]"
+        });
     } catch (e) {
-        return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
+        return JSON.stringify({ url: fallbackUrl || "", headers: {}, subtitles: [], isEmbed: false });
     }
 }
 
-function parseEmbedResponse(html, sourceUrl) {
+function parseEmbedResponse(html, fallbackUrl) {
     try {
         var text = String(html || "").replace(/^\s+|\s+$/g, "");
-        var origin = getOrigin(sourceUrl, "https://v15.streamvsmov.com");
-        var referer = sourceUrl || (origin + "/");
+        var origin = getOrigin(fallbackUrl, "https://v15.streamvsmov.com");
+        var direct = findStreamUrl(text, origin);
+        var targetUrl = direct || (fallbackUrl || "");
 
-        // 1. Bóc trực tiếp .m3u8 hoặc .mp4 từ response embed
-        var stream = findStreamUrl(text, origin);
-        if (stream) {
-            return makePlayerPayload(stream, referer, false);
-        }
-
-        // 2. Bóc từ tham số mu= nếu có
-        var muMatch = text.match(/[?&]mu=(https?%3A%2F%2F[^&"'\s]+)/i);
-        if (muMatch && muMatch[1]) {
-            return makePlayerPayload(decodeURIComponent(muMatch[1]), referer, false);
-        }
-
-        // 3. Bóc từ JSON nếu có
-        if (text && (text.charAt(0) === "{" || text.charAt(0) === "[")) {
-            var data = JSON.parse(text);
-            var obj = (typeof data.length === "number") ? data[0] : data;
-            if (obj && typeof obj === "object") {
-                var cand = obj.url || obj.file || obj.link || obj.stream || obj.src || "";
-                if (cand) {
-                    var resolved = absUrl(cand, origin);
-                    var directFlag = /\.(m3u8|mp4)(\?|$)/i.test(resolved);
-                    return makePlayerPayload(resolved, referer, !directFlag);
-                }
-            }
-        }
-
-        // 4. Nếu response embed không chứa sẵn .m3u8 tĩnh, trả về link embed với isEmbed: true
-        // và Referer là trang chủ/trang phim để WebView/player thử tải
-        if (sourceUrl) {
-            return makePlayerPayload(sourceUrl, BASE_URL + "/", true);
-        }
-
-        return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
+        return JSON.stringify({
+            url: targetUrl,
+            headers: {
+                "User-Agent": DEFAULT_UA,
+                "Referer": origin + "/"
+            },
+            subtitles: [],
+            isEmbed: false
+        });
     } catch (e) {
-        if (sourceUrl) {
-            return makePlayerPayload(sourceUrl, BASE_URL + "/", true);
-        }
-        return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
+        return JSON.stringify({
+            url: fallbackUrl || "",
+            headers: {
+                "User-Agent": DEFAULT_UA,
+                "Referer": BASE_URL + "/"
+            },
+            subtitles: [],
+            isEmbed: false
+        });
     }
 }
 
