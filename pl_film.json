@@ -4,9 +4,9 @@
         {
             "id": "tvhay_buzz",
             "name": "TVHAY",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "baseUrl": "https://tvhay.buzz",
-            "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/clbpx_plugin.js",
+            "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/phimmoichillz.js",
             "iconUrl": "https://tvhay.buzz/favicon.png?cache=true",
             "openvax": true
         },
