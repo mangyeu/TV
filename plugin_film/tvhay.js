@@ -10,7 +10,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "tvhay_buzz",
         "name": "TVHAY",
-        "version": "1.5.2",
+        "version": "1.5.3",
         "baseUrl": BASE_URL,
         "iconUrl": "https://tvhay.buzz/favicon.png",
         "isEnabled": true,
@@ -403,25 +403,24 @@ function parseEmbedResponse(html, fallbackUrl) {
     try {
         var text = String(html || "");
         var origin = getOrigin(fallbackUrl, "https://v15.streamvsmov.com");
+        var ref = fallbackUrl || (origin + "/");
 
-        // 1. Kiểm tra signedMasterUrl nếu enableSignedUrl bật
         var signedFlagMatch = text.match(/enableSignedUrl\s*:\s*(true|false)/i);
         var signedUrlMatch = text.match(/signedMasterUrl\s*:\s*["']([^"']+)["']/i);
         var isSigned = signedFlagMatch && String(signedFlagMatch[1]).toLowerCase() === "true";
         if (isSigned && signedUrlMatch && signedUrlMatch[1]) {
-            var signedResolved = absUrl(signedUrlMatch[1], origin);
             return JSON.stringify({
-                url: signedResolved,
+                url: absUrl(signedUrlMatch[1], origin),
                 headers: {
                     "User-Agent": DEFAULT_UA,
-                    "Referer": fallbackUrl || (origin + "/")
+                    "Referer": ref,
+                    "Origin": origin
                 },
                 subtitles: [],
                 isEmbed: false
             });
         }
 
-        // 2. Ghép trực tiếp baseUrl + /stream/ + videoHash + /master.m3u8
         var baseMatch = text.match(/(?:const|var|let)\s+baseUrl\s*=\s*["']([^"']+)["']/i);
         var hashMatch = text.match(/(?:const|var|let)\s+videoHash\s*=\s*["']([^"']+)["']/i);
         if (hashMatch && hashMatch[1]) {
@@ -431,21 +430,22 @@ function parseEmbedResponse(html, fallbackUrl) {
                 url: masterUrl,
                 headers: {
                     "User-Agent": DEFAULT_UA,
-                    "Referer": fallbackUrl || (origin + "/")
+                    "Referer": ref,
+                    "Origin": embedBase
                 },
                 subtitles: [],
                 isEmbed: false
             });
         }
 
-        // 3. Fallback bóc link stream bất kỳ trong HTML/script
         var direct = findStreamUrl(text, origin);
         if (direct) {
             return JSON.stringify({
                 url: direct,
                 headers: {
                     "User-Agent": DEFAULT_UA,
-                    "Referer": fallbackUrl || (origin + "/")
+                    "Referer": ref,
+                    "Origin": origin
                 },
                 subtitles: [],
                 isEmbed: false
@@ -464,15 +464,13 @@ function parseEmbedResponse(html, fallbackUrl) {
     } catch (e) {
         return JSON.stringify({
             url: fallbackUrl || "",
-            headers: {
-                "User-Agent": DEFAULT_UA,
-                "Referer": BASE_URL + "/"
-            },
+            headers: {},
             subtitles: [],
             isEmbed: false
         });
     }
 }
+
 
 
 function parseCategoriesResponse(html) {
