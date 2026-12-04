@@ -3,8 +3,8 @@
     "plugins": [
         {
             "id": "tvhay_buzz",
-        "name": "TVHAY",
-        "version": "1.1.1",
+            "name": "TVHAY",
+            "version": "1.1.2",
             "baseUrl": "https://tvhay.buzz",
             "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/tvhay.js",
             "iconUrl": "https://tvhay.buzz/favicon.png"
