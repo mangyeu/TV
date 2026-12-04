@@ -4,7 +4,7 @@
         {
             "id": "tvhay_buzz",
             "name": "TVHAY",
-            "version": "1.5.0",
+            "version": "1.5.1",
             "baseUrl": "https://tvhay.buzz",
             "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/tvhay.js",
             "iconUrl": "https://tvhay.buzz/favicon.png"
