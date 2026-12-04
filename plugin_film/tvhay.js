@@ -10,14 +10,14 @@ function getManifest() {
     return JSON.stringify({
         id: "tvhay_buzz",
         name: "TVHAY",
-        version: "1.4.0",
+        version: "1.5.0",
         baseUrl: BASE_URL,
         iconUrl: "https://tvhay.buzz/favicon.png",
         isEnabled: true,
         isAdult: false,
         type: "MOVIE",
         layoutType: "VERTICAL",
-        playerType: "embed"
+        playerType: "embedtoexoplay"
     });
 }
 
