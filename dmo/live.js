@@ -1,45 +1,53 @@
 // =============================================================================
-// 1. NHOM CONFIG & METADATA (JAVDOCK)
+// 1. CONFIG & MENU (ES5 SAFE FOR QUICKJS)
 // =============================================================================
 
 var JAVDOCK_BASE_URL = "https://javdock.com";
 
+function _safeJson(val, fallbackStr) {
+    try {
+        return JSON.stringify(val);
+    } catch (e) {
+        return fallbackStr;
+    }
+}
+
 function getManifest() {
-    return JSON.stringify({
+    return _safeJson({
         "id": "javdock",
         "name": "JAVDock",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "baseUrl": JAVDOCK_BASE_URL,
         "iconUrl": JAVDOCK_BASE_URL + "/favicon.ico",
         "isEnabled": true,
         "isAdult": true,
         "type": "VIDEO",
         "playerType": "embedtoexoplay"
-    });
+    }, "{}");
 }
 
 function getPrimaryCategories() {
-    return JSON.stringify([
+    return _safeJson([
         { name: "Mới cập nhật", slug: "recent" },
         { name: "Không Che", slug: "uncensored" },
         { name: "Có Che", slug: "censored" },
-        { name: "Vietsub / Sub", slug: "subtitled" },
-        { name: "Nghiệp Dư", slug: "amateur" }
-    ]);
+        { name: "Subtitled", slug: "subtitled" },
+        { name: "Amateur", slug: "amateur" }
+    ], "[]");
 }
 
 function getHomeSections() {
-    return JSON.stringify([
+    return _safeJson([
         { slug: "popular", title: "Xem Nhiều", type: "Horizontal", path: "" },
         { slug: "uncensored", title: "Uncensored", type: "Horizontal", path: "" },
         { slug: "censored", title: "Censored", type: "Horizontal", path: "" },
         { slug: "subtitled", title: "Subtitled", type: "Horizontal", path: "" },
         { slug: "recent", title: "Video Mới Cập Nhật", type: "Grid", path: "" }
-    ]);
+    ], "[]");
 }
 
 function getFilterConfig() {
-    return JSON.stringify({
+    return _safeJson({
         sort: [
             { name: "Mới nhất", value: "recent" },
             { name: "Xem nhiều hôm nay", value: "popular/today" },
@@ -58,7 +66,7 @@ function getFilterConfig() {
             { name: "Mature", value: "mature" },
             { name: "Hardcore", value: "hardcore" }
         ]
-    });
+    }, '{"sort":[],"category":[]}');
 }
 
 // =============================================================================
