@@ -7,7 +7,7 @@ var BASE_URL = "https://tvhay.buzz";
 var DEFAULT_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.4370.33";
 
 // =============================================================================
-// NHÓM 1: CẤU HÌNH (Config & Metadata)
+// NHÓM 1: (Config & Metadata)
 // =============================================================================
 
 function getManifest() {
