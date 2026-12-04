@@ -1,5 +1,5 @@
 // =============================================================================
-// 1. CONFIG & MENU (ES5 SAFE FOR QUICKJS)
+// 1. CONFIG & MENU (ES5 FOR QUICKJS)
 // =============================================================================
 
 var JAVDOCK_BASE_URL = "https://javdock.com";
@@ -11,30 +11,43 @@ function _safeJson(val, fallbackStr) {
         return fallbackStr;
     }
 }
+
+function getManifest() {
+    return _safeJson({
+        "id": "javdock",
+        "name": "JAVDock",
+        "version": "1.1.0",
+        "baseUrl": JAVDOCK_BASE_URL,
+        "iconUrl": JAVDOCK_BASE_URL + "/favicon.ico",
+        "isEnabled": true,
+        "isAdult": true,
+        "type": "VIDEO",
+        "playerType": "embedtoexoplay"
+    }, "{}");
+}
+
 function getPrimaryCategories() {
-    var items = [
-        { id: "recent", name: "Mới cập nhật", title: "Mới cập nhật", slug: "recent", path: "/recent/", url: "https://javdock.com/recent/" },
-        { id: "uncensored", name: "Không Che", title: "Không Che", slug: "uncensored", path: "/uncensored/", url: "https://javdock.com/uncensored/" },
-        { id: "censored", name: "Có Che", title: "Có Che", slug: "censored", path: "/censored/", url: "https://javdock.com/censored/" },
-        { id: "subtitled", name: "Subtitled", title: "Subtitled", slug: "subtitled", path: "/subtitled/", url: "https://javdock.com/subtitled/" },
-        { id: "amateur", name: "Amateur", title: "Amateur", slug: "amateur", path: "/amateur/", url: "https://javdock.com/amateur/" }
-    ];
-    return JSON.stringify(items);
+    return _safeJson([
+        { id: "recent", name: "Mới cập nhật", title: "Mới cập nhật", slug: "recent", path: "/recent/", url: JAVDOCK_BASE_URL + "/recent/" },
+        { id: "uncensored", name: "Không Che", title: "Không Che", slug: "uncensored", path: "/uncensored/", url: JAVDOCK_BASE_URL + "/uncensored/" },
+        { id: "censored", name: "Có Che", title: "Có Che", slug: "censored", path: "/censored/", url: JAVDOCK_BASE_URL + "/censored/" },
+        { id: "subtitled", name: "Subtitled", title: "Subtitled", slug: "subtitled", path: "/subtitled/", url: JAVDOCK_BASE_URL + "/subtitled/" },
+        { id: "amateur", name: "Amateur", title: "Amateur", slug: "amateur", path: "/amateur/", url: JAVDOCK_BASE_URL + "/amateur/" }
+    ], "[]");
 }
 
 function getHomeSections() {
-    var sections = [
-        { id: "popular", slug: "popular", name: "Xem Nhiều", title: "Xem Nhiều", type: "Horizontal", path: "", url: "https://javdock.com/popular/" },
-        { id: "uncensored", slug: "uncensored", name: "Uncensored", title: "Uncensored", type: "Horizontal", path: "", url: "https://javdock.com/uncensored/" },
-        { id: "censored", slug: "censored", name: "Censored", title: "Censored", type: "Horizontal", path: "", url: "https://javdock.com/censored/" },
-        { id: "subtitled", slug: "subtitled", name: "Subtitled", title: "Subtitled", type: "Horizontal", path: "", url: "https://javdock.com/subtitled/" },
-        { id: "recent", slug: "recent", name: "Video Mới Cập Nhật", title: "Video Mới Cập Nhật", type: "Grid", path: "", url: "https://javdock.com/recent/" }
-    ];
-    return JSON.stringify(sections);
+    return _safeJson([
+        { id: "popular", slug: "popular", name: "Xem Nhiều", title: "Xem Nhiều", type: "Horizontal", path: "", url: JAVDOCK_BASE_URL + "/popular/" },
+        { id: "uncensored", slug: "uncensored", name: "Uncensored", title: "Uncensored", type: "Horizontal", path: "", url: JAVDOCK_BASE_URL + "/uncensored/" },
+        { id: "censored", slug: "censored", name: "Censored", title: "Censored", type: "Horizontal", path: "", url: JAVDOCK_BASE_URL + "/censored/" },
+        { id: "subtitled", slug: "subtitled", name: "Subtitled", title: "Subtitled", type: "Horizontal", path: "", url: JAVDOCK_BASE_URL + "/subtitled/" },
+        { id: "recent", slug: "recent", name: "Video Mới Cập Nhật", title: "Video Mới Cập Nhật", type: "Grid", path: "", url: JAVDOCK_BASE_URL + "/recent/" }
+    ], "[]");
 }
 
 function getFilterConfig() {
-    return JSON.stringify({
+    return _safeJson({
         sort: [
             { name: "Mới nhất", label: "Mới nhất", value: "recent" },
             { name: "Xem nhiều hôm nay", label: "Xem nhiều hôm nay", value: "popular/today" },
@@ -53,12 +66,11 @@ function getFilterConfig() {
             { name: "Mature", label: "Mature", value: "mature" },
             { name: "Hardcore", label: "Hardcore", value: "hardcore" }
         ]
-    });
+    }, '{"sort":[],"category":[]}');
 }
 
-
 // =============================================================================
-// 2. URL GENERATION (QUICKJS -> REPOSITORY FETCH)
+// 2. URL GENERATION
 // =============================================================================
 
 function _normalizePath(raw) {
@@ -160,7 +172,6 @@ var JavdockStreamFilter = {
     extractRealPlayerOrStreamUrl: function (sourceText) {
         if (!sourceText) return "";
 
-        // 1. Uu tien link stream truc tiep (.m3u8 / .mp4) khong phai link quang cao
         var streamMatches = sourceText.match(/(https?:\\?\/\\?\/[^\s"'<>\\]+\.(?:m3u8|mp4)(?:[^\s"'<>\\]*)?)/gi);
         if (streamMatches) {
             var validStreams = [];
@@ -174,7 +185,6 @@ var JavdockStreamFilter = {
             if (best) return best;
         }
 
-        // 2. Neu chua co stream truc tiep, bat link video.javdock.com/p/...
         var playerMatch = sourceText.match(/(https?:\\?\/\\?\/video\.javdock\.com\\?\/p\\?\/[^\s"'<>\\]+)/i);
         if (playerMatch) {
             var pUrl = StreamExtractor.unescapeUrl(playerMatch[1]);
@@ -183,7 +193,6 @@ var JavdockStreamFilter = {
             }
         }
 
-        // 3. Fallback: lay tham so page= hoac referrer= tro den video.javdock.com
         var encodedPageMatch = sourceText.match(/[?&](?:page|referrer)=([^&"'\s]+)/i);
         if (encodedPageMatch && encodedPageMatch[1]) {
             try {
@@ -396,7 +405,6 @@ var StreamExtractor = {
     extractServers: function (html) {
         var servers = [];
 
-        // 1. Nut chon server co data-embed / data-url
         var btnRegex = /<(?:button|a|li)[^>]*\b(?:data-embed|data-url)=["']([^"']+)["'][^>]*>([\s\S]*?)<\/(?:button|a|li)>/gi;
         var btnMatch;
         while ((btnMatch = btnRegex.exec(html)) !== null) {
@@ -420,7 +428,6 @@ var StreamExtractor = {
             }
         }
 
-        // 2. Link stream truc tiep trong trang chi tiet
         if (servers.length === 0) {
             var directStreams = StreamExtractor.extractDirectStreams(html);
             var bestDirect = StreamExtractor.pickBestStreamUrl(directStreams);
@@ -436,7 +443,6 @@ var StreamExtractor = {
             }
         }
 
-        // 3. Iframe hoac video.javdock.com/p/...
         if (servers.length === 0) {
             var iframeUrl = StreamExtractor.extractIframeUrl(html);
             if (iframeUrl) {
@@ -451,7 +457,6 @@ var StreamExtractor = {
             }
         }
 
-        // 4. Fallback payload data-ts-live (#player-wrapper)
         if (servers.length === 0) {
             var tsData = StreamExtractor.extractTsPlayerData(html);
             if (tsData && tsData.tsLive) {
@@ -514,7 +519,7 @@ function parseMovieDetail(html) {
             }
         }
 
-        return JSON.stringify({
+        return _safeJson({
             id: tsData ? tsData.tsId : "",
             title: title,
             posterUrl: thumb,
@@ -530,7 +535,7 @@ function parseMovieDetail(html) {
             country: "Japan",
             category: catMatches.join(", "),
             status: statusCode
-        });
+        }, "null");
     } catch (e) {
         return "null";
     }
@@ -543,13 +548,13 @@ function parseDetailResponse(html, fallbackUrl) {
         var bestDirectUrl = StreamExtractor.pickBestStreamUrl(directStreams);
 
         if (bestDirectUrl) {
-            return JSON.stringify({
+            return _safeJson({
                 url: bestDirectUrl,
                 headers: StreamExtractor.defaultHeaders,
                 subtitles: [],
                 isEmbed: false,
                 embedRegex: ""
-            });
+            }, "{}");
         }
 
         var cleanFallback = JavdockStreamFilter.isAdOrTrackingUrl(fallbackUrl)
@@ -558,20 +563,20 @@ function parseDetailResponse(html, fallbackUrl) {
         var resolvedUrl = StreamExtractor.extractIframeUrl(srcHtml) || cleanFallback;
         var isDirectNow = /\.(m3u8|mp4)(\?|$)/i.test(resolvedUrl);
 
-        return JSON.stringify({
+        return _safeJson({
             url: resolvedUrl,
             headers: StreamExtractor.defaultHeaders,
             subtitles: [],
             isEmbed: !isDirectNow,
             embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]"
-        });
+        }, "{}");
     } catch (e) {
-        return JSON.stringify({
+        return _safeJson({
             url: JavdockStreamFilter.isAdOrTrackingUrl(fallbackUrl) ? "" : (fallbackUrl || ""),
             headers: StreamExtractor.defaultHeaders,
             subtitles: [],
             isEmbed: true
-        });
+        }, "{}");
     }
 }
 
@@ -582,54 +587,54 @@ function parseEmbedResponse(html, fallbackUrl) {
         var bestStream = StreamExtractor.pickBestStreamUrl(streams);
 
         if (bestStream) {
-            return JSON.stringify({
+            return _safeJson({
                 url: bestStream,
                 headers: StreamExtractor.defaultHeaders,
                 subtitles: [],
                 isEmbed: false
-            });
+            }, "{}");
         }
 
         var jwPayload = StreamExtractor.extractJwEmbedPayload(srcHtml);
         if (jwPayload) {
             var decryptedUrl = StreamExtractor.decryptJwConfig(jwPayload);
             if (decryptedUrl) {
-                return JSON.stringify({
+                return _safeJson({
                     url: decryptedUrl,
                     headers: StreamExtractor.defaultHeaders,
                     subtitles: [],
                     isEmbed: false
-                });
+                }, "{}");
             }
         }
 
         var nestedIframe = StreamExtractor.extractIframeUrl(srcHtml);
         if (nestedIframe && nestedIframe !== fallbackUrl) {
-            return JSON.stringify({
+            return _safeJson({
                 url: nestedIframe,
                 headers: StreamExtractor.defaultHeaders,
                 subtitles: [],
                 isEmbed: true
-            });
+            }, "{}");
         }
 
         var safeFallback = JavdockStreamFilter.isAdOrTrackingUrl(fallbackUrl)
             ? ""
             : StreamExtractor.unescapeUrl(fallbackUrl || "");
 
-        return JSON.stringify({
+        return _safeJson({
             url: safeFallback,
             headers: StreamExtractor.defaultHeaders,
             subtitles: [],
             isEmbed: false
-        });
+        }, "{}");
     } catch (e) {
-        return JSON.stringify({
+        return _safeJson({
             url: JavdockStreamFilter.isAdOrTrackingUrl(fallbackUrl) ? "" : (fallbackUrl || ""),
             headers: StreamExtractor.defaultHeaders,
             subtitles: [],
             isEmbed: false
-        });
+        }, "{}");
     }
 }
 
@@ -714,7 +719,7 @@ function parseListResponse(html) {
     }
     if (currentPage > totalPages) totalPages = currentPage;
 
-    return JSON.stringify({
+    return _safeJson({
         items: movies,
         pagination: {
             currentPage: currentPage,
@@ -722,7 +727,7 @@ function parseListResponse(html) {
             totalItems: movies.length,
             itemsPerPage: 20
         }
-    });
+    }, '{"items":[],"pagination":{"currentPage":1,"totalPages":1,"totalItems":0,"itemsPerPage":20}}');
 }
 
 function parseSearchResponse(html) {
@@ -748,7 +753,7 @@ function parseCategoriesResponse(html) {
         });
     }
 
-    return JSON.stringify(categories);
+    return _safeJson(categories, "[]");
 }
 
 function parseCountriesResponse(html) { return "[]"; }
