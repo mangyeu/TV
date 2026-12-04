@@ -6,16 +6,16 @@ var BASE_URL = "https://vlxx.net";
 
 function getManifest() {
     return JSON.stringify({
-        id: "vlxx",
-        name: "VLXX",
-        version: "1.0.1",
-        baseUrl: BASE_URL,
-        iconUrl: "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/vlxx.ico",
-        isEnabled: true,
-        isAdult: true,
-        type: "MOVIE",
-        playerType: "embedtoexoplay",
-        layoutType: "HORIZONTAL"
+        "id": "vlxx",
+        "name": "VLXX",
+        "version": "1.1.0",
+        "baseUrl": BASE_URL,
+        "iconUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/vlxx.ico",
+        "isEnabled": true,
+        "isAdult": true,
+        "type": "MOVIE",
+        "playerType": "exoplayer",
+        "layoutType": "HORIZONTAL"
     });
 }
 
@@ -50,6 +50,61 @@ function getFilterConfig() {
 }
 
 // =============================================================================
+// HELPERS
+// =============================================================================
+
+function stripTags(str) {
+    return (str || "").replace(/<[^>]+>/g, "").trim();
+}
+
+function normalizeUrl(rawUrl, baseRef) {
+    if (!rawUrl) return "";
+    var u = String(rawUrl)
+        .replace(/\\\//g, "/")
+        .replace(/\\u0026/g, "&")
+        .replace(/&amp;/g, "&")
+        .trim();
+
+    if (u.indexOf("https://") === 0 || u.indexOf("http://") === 0) return u;
+    if (u.indexOf("//") === 0) return "https:" + u;
+
+    var origin = baseRef || BASE_URL;
+    var originMatch = origin.match(/^(https?:\/\/[^\/]+)/i);
+    if (originMatch) {
+        origin = originMatch[1];
+    } else if (origin.charAt(origin.length - 1) === "/") {
+        origin = origin.slice(0, -1);
+    }
+
+    return origin + (u.charAt(0) === "/" ? u : "/" + u);
+}
+
+function detectMimeType(streamUrl, hintType) {
+    var lower = (streamUrl || "").toLowerCase();
+    var h = (hintType || "").toLowerCase();
+
+    if (h === "hls" || lower.indexOf(".m3u8") !== -1 || lower.indexOf("m3u8") !== -1) {
+        return "application/x-mpegURL";
+    }
+    if (h === "mp4" || lower.indexOf(".mp4") !== -1) {
+        return "video/mp4";
+    }
+    // Với link đuôi .vl chưa rõ định dạng thực, để rỗng để ExoPlayer tự nhận diện container
+    return "";
+}
+
+function buildHeaders(targetUrl, refererUrl) {
+    var ref = refererUrl || (BASE_URL + "/");
+    var m = (targetUrl || "").match(/^(https?:\/\/[^\/]+)/i);
+    var origin = m ? m[1] : BASE_URL;
+
+    return {
+        "origin": origin,
+        "Referer": ref
+    };
+}
+
+// =============================================================================
 // URL GENERATION
 // =============================================================================
 
@@ -70,16 +125,17 @@ function getUrlSearch(keyword, filtersJson) {
     var page = filters.page || 1;
     var safeKeyword = encodeURIComponent((keyword || "").trim().replace(/\s+/g, "-"));
     if (!safeKeyword) return "";
+
     return page > 1
         ? BASE_URL + "/search/" + safeKeyword + "/" + page + "/"
         : BASE_URL + "/search/" + safeKeyword + "/";
 }
 
-function getUrlDetail(slugOrUrl) {
-    if (!slugOrUrl) return "";
-    if (slugOrUrl.indexOf("http") === 0) return slugOrUrl;
-    var normalized = slugOrUrl.charAt(0) === "/" ? slugOrUrl : "/" + slugOrUrl;
-    return BASE_URL + normalized;
+function getUrlDetail(slug) {
+    if (!slug) return "";
+    if (slug.indexOf("http") === 0) return slug;
+    if (slug.charAt(0) !== "/") slug = "/" + slug;
+    return BASE_URL + slug;
 }
 
 function getUrlCategories() { return ""; }
@@ -90,10 +146,6 @@ function getUrlYears() { return ""; }
 // PARSERS (LIST, SEARCH, DETAIL)
 // =============================================================================
 
-function stripTags(str) {
-    return (str || "").replace(/<[^>]+>/g, "").trim();
-}
-
 function parseListResponse(html) {
     var items = [];
     var blocks = (html || "").split('class="video-item"');
@@ -102,7 +154,7 @@ function parseListResponse(html) {
         var block = blocks[i];
 
         var linkMatch = block.match(/href=["']([^"']+)["']/i);
-        var link = linkMatch ? linkMatch[1] : "";
+        var link = linkMatch ? normalizeUrl(linkMatch[1], BASE_URL) : "";
 
         var titleMatch = block.match(/title=["']([^"']+)["']/i);
         var title = titleMatch ? stripTags(titleMatch[1]) : "";
@@ -110,7 +162,12 @@ function parseListResponse(html) {
         var thumbMatch = block.match(/data-original=["']([^"']+)["']/i)
             || block.match(/<img[^>]*src=["']([^"']+)["']/i);
         var thumb = thumbMatch ? thumbMatch[1] : "";
-        if (thumb && thumb.indexOf("data:image") === 0) thumb = "";
+
+        if (thumb && thumb.indexOf("data:image") === 0) {
+            thumb = "";
+        } else if (thumb) {
+            thumb = normalizeUrl(thumb, BASE_URL);
+        }
 
         if (link && title) {
             items.push({
@@ -165,12 +222,13 @@ function parseMovieDetail(html) {
 
         var codeMatch = src.match(/<span[^>]*class=["']video-code["'][^>]*>([\s\S]*?)<\/span>/i);
         var code = codeMatch ? stripTags(codeMatch[1]) : "";
+
         if (code && title) {
             title = "(" + code + ") " + title;
         }
 
         var ogImg = src.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i);
-        var posterUrl = ogImg ? ogImg[1] : "";
+        var posterUrl = ogImg ? normalizeUrl(ogImg[1], BASE_URL) : "";
 
         var castsArr = [];
         var castRegex = /<div[^>]*class=["']actress-tag["'][^>]*><a[^>]*>([\s\S]*?)<\/a>/gi;
@@ -191,12 +249,12 @@ function parseMovieDetail(html) {
 
         var canonicalMatch = src.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
             || src.match(/<meta[^>]*property=["']og:url["'][^>]*content=["']([^"']+)["']/i);
-        var pageUrl = canonicalMatch ? canonicalMatch[1] : "";
+        var pageUrl = canonicalMatch ? normalizeUrl(canonicalMatch[1], BASE_URL) : "";
 
-        // Tìm server buttons: onclick="server(1,3105)" / server(2,3105)
         var serverRegex = /onclick=["']server\((\d+),\s*(\d+)\)["']/gi;
         var srvMatch;
         var foundServers = {};
+
         while ((srvMatch = serverRegex.exec(src)) !== null) {
             var serverId = srvMatch[1];
             if (!foundServers[serverId]) {
@@ -211,7 +269,6 @@ function parseMovieDetail(html) {
             }
         }
 
-        // Ưu tiên Server #2 -> Server #1 -> các server khác
         var servers = [];
         var priorityOrder = ["2", "1"];
         for (var p = 0; p < priorityOrder.length; p++) {
@@ -227,15 +284,22 @@ function parseMovieDetail(html) {
             }
         }
 
-        // Fallback khi không thấy button server
         if (servers.length === 0 && pageUrl) {
             servers.push({
                 name: "Server #2",
-                episodes: [{ id: pageUrl + "#s2", name: "Full", slug: "full-s2" }]
+                episodes: [{
+                    id: pageUrl + "#s2",
+                    name: "Full",
+                    slug: "full-s2"
+                }]
             });
             servers.push({
                 name: "Server #1",
-                episodes: [{ id: pageUrl + "#s1", name: "Full", slug: "full-s1" }]
+                episodes: [{
+                    id: pageUrl + "#s1",
+                    name: "Full",
+                    slug: "full-s1"
+                }]
             });
         }
 
@@ -262,7 +326,7 @@ function parseMovieDetail(html) {
 }
 
 // =============================================================================
-// STREAM RESOLUTION (Step 1: detail HTML -> AJAX POST config)
+// STREAM RESOLUTION (Step 1: detail page -> AJAX POST config)
 // =============================================================================
 
 function parseDetailResponse(html, fetchedUrl) {
@@ -292,118 +356,138 @@ function parseDetailResponse(html, fetchedUrl) {
 
         var deviceMatch = src.match(/deviceType\s*=\s*['"](\w+)['"]/i);
         var deviceType = deviceMatch ? deviceMatch[1] : "mobile";
-        var vlxxServer = deviceType === "desktop" ? "1" : "2";
+        var vlxxServer = (deviceType === "desktop") ? "1" : "2";
 
         return JSON.stringify({
             url: BASE_URL + "/ajax.php",
             isEmbed: true,
             postBody: "vlxx_server=" + vlxxServer + "&id=" + videoId + "&server=" + serverId,
             headers: {
-                origin: BASE_URL,
-                Referer: BASE_URL + "/"
+                "origin": BASE_URL,
+                "Referer": BASE_URL + "/"
             }
         });
-    } catch (e) {
+    } catch (error) {
         return JSON.stringify({ url: "", isEmbed: false, headers: {} });
     }
 }
 
 // =============================================================================
-// STREAM RESOLUTION (Step 2 & 3: AJAX JSON -> iframe embed -> .vl stream)
+// STREAM RESOLUTION (Step 2 & 3: AJAX JSON -> embed HTML -> .vl / .m3u8 / .mp4)
 // =============================================================================
 
 function parseEmbedResponse(html, url) {
     try {
         var body = html || "";
+        var currentUrl = url || BASE_URL;
 
-        // Depth 1: AJAX JSON {"player":"<iframe src=\"...\">"} -> trả về iframe URL (isEmbed: true)
-        if (body.indexOf('"player"') !== -1) {
+        // === CASE 1: AJAX JSON response (chứa "player") ===
+        if (body.indexOf('"player"') !== -1 || body.indexOf("'player'") !== -1) {
             try {
                 var jsonObj = JSON.parse(body);
                 if (jsonObj && jsonObj.player) {
-                    var srcMatch = jsonObj.player.match(/src=["']([^"']+)["']/i);
+                    var srcMatch = String(jsonObj.player).match(/src=["']([^"']+)["']/i);
                     if (srcMatch) {
+                        var iframeUrl = normalizeUrl(srcMatch[1], currentUrl);
                         return JSON.stringify({
-                            url: srcMatch[1],
+                            url: iframeUrl,
                             isEmbed: true,
-                            headers: {
-                                origin: BASE_URL,
-                                Referer: BASE_URL + "/"
-                            }
+                            headers: buildHeaders(iframeUrl, BASE_URL + "/")
                         });
                     }
                 }
             } catch (parseErr) {
                 var cleaned = body.replace(/\\\//g, "/");
-                var iframeMatch = cleaned.match(/src=(?:\\\\)?["'](https?:\/\/[^"'\\]+)(?:\\\\)?["']/i);
+                var iframeMatch = cleaned.match(/src=(?:\\)?["'](https?:\/\/[^"'\\]+|\/\/[^"'\\]+|\/[^"'\\]+)(?:\\)?["']/i);
                 if (iframeMatch) {
+                    var fallbackIframe = normalizeUrl(iframeMatch[1], currentUrl);
                     return JSON.stringify({
-                        url: iframeMatch[1],
+                        url: fallbackIframe,
                         isEmbed: true,
-                        headers: {
-                            origin: BASE_URL,
-                            Referer: BASE_URL + "/"
-                        }
+                        headers: buildHeaders(fallbackIframe, BASE_URL + "/")
                     });
                 }
             }
         }
 
-        // Depth 2: Embed page HTML -> trích nguồn .vl cho ExoPlayer (isEmbed: false)
-        var fileMatch = body.match(/"file"\s*:\s*"(https?[^"]+\.vl[^"]*)"/i);
-        if (fileMatch) {
-            return JSON.stringify({
-                url: fileMatch[1],
-                isEmbed: false,
-                mimeType: "application/x-mpegURL",
-                headers: {
-                    origin: "https://play.vlstream.net",
-                    Referer: "https://play.vlstream.net/"
+        // === CASE 2: Iframe lồng bên trong trang embed ===
+        var nestedIframe = body.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+        if (
+            nestedIframe &&
+            body.indexOf(".vl") === -1 &&
+            body.indexOf(".m3u8") === -1 &&
+            body.indexOf(".mp4") === -1
+        ) {
+            var nextEmbed = normalizeUrl(nestedIframe[1], currentUrl);
+            if (nextEmbed && nextEmbed !== currentUrl) {
+                return JSON.stringify({
+                    url: nextEmbed,
+                    isEmbed: true,
+                    headers: buildHeaders(nextEmbed, currentUrl)
+                });
+            }
+        }
+
+        // === CASE 3: JWPlayer sources array ===
+        var sourcesMatch = body.match(/sources\s*:\s*(\[[\s\S]*?\])/i);
+        if (sourcesMatch) {
+            var bestFile = "";
+            var bestType = "";
+            try {
+                var sources = JSON.parse(sourcesMatch[1]);
+                if (sources && sources.length > 0) {
+                    // Ưu tiên chọn bản 1080p / 720p nếu có nhiều nguồn
+                    for (var s = 0; s < sources.length; s++) {
+                        var item = sources[s];
+                        if (!item || !item.file) continue;
+                        var label = String(item.label || "").toLowerCase();
+                        if (!bestFile || label.indexOf("1080") !== -1 || label.indexOf("720") !== -1) {
+                            bestFile = item.file;
+                            bestType = item.type || "";
+                            if (label.indexOf("1080") !== -1) break;
+                        }
+                    }
                 }
+            } catch (e) {
+                var regexFile = sourcesMatch[1].match(/["']?file["']?\s*:\s*["']([^"']+)["']/i);
+                var regexType = sourcesMatch[1].match(/["']?type["']?\s*:\s*["']([^"']+)["']/i);
+                if (regexFile) {
+                    bestFile = regexFile[1];
+                    bestType = regexType ? regexType[1] : "";
+                }
+            }
+
+            if (bestFile) {
+                var streamFromSources = normalizeUrl(bestFile, currentUrl);
+                return JSON.stringify({
+                    url: streamFromSources,
+                    isEmbed: false,
+                    mimeType: detectMimeType(streamFromSources, bestType),
+                    headers: buildHeaders(streamFromSources, currentUrl)
+                });
+            }
+        }
+
+        // === CASE 4: "file" key hoặc URL trực tiếp (.vl / .m3u8 / .mp4) ===
+        var fileMatch = body.match(/["']?file["']?\s*:\s*["']((?:https?:)?\/\/[^"']+(?:\.vl|\.m3u8|\.mp4)[^"']*)["']/i);
+        if (fileMatch) {
+            var directFile = normalizeUrl(fileMatch[1], currentUrl);
+            return JSON.stringify({
+                url: directFile,
+                isEmbed: false,
+                mimeType: detectMimeType(directFile, ""),
+                headers: buildHeaders(directFile, currentUrl)
             });
         }
 
-        var sourcesMatch = body.match(/sources\s*:\s*(\[[^\]]+\])/i);
-        if (sourcesMatch) {
-            try {
-                var sources = JSON.parse(sourcesMatch[1]);
-                if (sources && sources.length > 0 && sources[0].file) {
-                    return JSON.stringify({
-                        url: sources[0].file,
-                        isEmbed: false,
-                        mimeType: sources[0].type === "hls" ? "application/x-mpegURL" : "",
-                        headers: {
-                            origin: "https://play.vlstream.net",
-                            Referer: "https://play.vlstream.net/"
-                        }
-                    });
-                }
-            } catch (e) {
-                var regexFile = sourcesMatch[1].match(/"file"\s*:\s*"([^"]+)"/i);
-                if (regexFile) {
-                    return JSON.stringify({
-                        url: regexFile[1],
-                        isEmbed: false,
-                        mimeType: "application/x-mpegURL",
-                        headers: {
-                            origin: "https://play.vlstream.net",
-                            Referer: "https://play.vlstream.net/"
-                        }
-                    });
-                }
-            }
-        }
-
-        var vlMatch = body.match(/(https?:\/\/[^\s"'\\]+\.vl[^\s"'\\]*)/i);
-        if (vlMatch) {
+        var directUrlMatch = body.match(/((?:https?:)?\/\/[^\s"'\\<>]+(?:\.vl|\.m3u8|\.mp4)[^\s"'\\<>]*)/i);
+        if (directUrlMatch) {
+            var directUrl = normalizeUrl(directUrlMatch[1], currentUrl);
             return JSON.stringify({
-                url: vlMatch[1],
+                url: directUrl,
                 isEmbed: false,
-                mimeType: "application/x-mpegURL",
-                headers: {
-                    origin: "https://play.vlstream.net",
-                    Referer: "https://play.vlstream.net/"
-                }
+                mimeType: detectMimeType(directUrl, ""),
+                headers: buildHeaders(directUrl, currentUrl)
             });
         }
 
