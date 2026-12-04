@@ -8,7 +8,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javdock",
         "name": "JAVDock",
-        "version": "1.0.0",
+        "version": "1.0.2",
         "baseUrl": JAVDOCK_BASE_URL,
         "iconUrl": JAVDOCK_BASE_URL + "/favicon.ico",
         "isEnabled": true,
@@ -99,11 +99,10 @@ function getUrlList(slug, filtersJson) {
 function getUrlSearch(keyword, filtersJson) {
     var filters = JSON.parse(filtersJson || "{}");
     var page = parseInt(filters.page) || 1;
-    var baseSearch = JAVDOCK_BASE_URL + "/?s=" + encodeURIComponent(keyword || "");
     if (page > 1) {
         return JAVDOCK_BASE_URL + "/page/" + page + "/?s=" + encodeURIComponent(keyword || "");
     }
-    return baseSearch;
+    return JAVDOCK_BASE_URL + "/?s=" + encodeURIComponent(keyword || "");
 }
 
 function getUrlDetail(slug) {
@@ -132,6 +131,76 @@ var PluginUtils = {
             .replace(/&hellip;/g, "...")
             .replace(/\s+/g, " ")
             .trim();
+    }
+};
+
+var JavdockStreamFilter = {
+    isAdOrTrackingUrl: function (url) {
+        if (!url) return true;
+        var u = String(url).toLowerCase();
+        var adPatterns = [
+            "/in/comeback",
+            "/in/track",
+            "campaign_type=",
+            "pop_type=",
+            "auction_time=",
+            "verify_hash=",
+            "spot_id=",
+            "site_id=",
+            "is_native=",
+            "tag_id=",
+            "adblock=",
+            "screen_resolution=",
+            "admanager.js"
+        ];
+        for (var i = 0; i < adPatterns.length; i++) {
+            if (u.indexOf(adPatterns[i]) !== -1) {
+                return true;
+            }
+        }
+        return false;
+    },
+
+    extractRealPlayerOrStreamUrl: function (sourceText) {
+        if (!sourceText) return "";
+
+        // 1. Uu tien link stream truc tiep (.m3u8 / .mp4) khong phai link quang cao
+        var streamMatches = sourceText.match(/(https?:\\?\/\\?\/[^\s"'<>\\]+\.(?:m3u8|mp4)(?:[^\s"'<>\\]*)?)/gi);
+        if (streamMatches) {
+            var validStreams = [];
+            for (var i = 0; i < streamMatches.length; i++) {
+                var cleanStream = StreamExtractor.unescapeUrl(streamMatches[i]);
+                if (!JavdockStreamFilter.isAdOrTrackingUrl(cleanStream)) {
+                    validStreams.push(cleanStream);
+                }
+            }
+            var best = StreamExtractor.pickBestStreamUrl(validStreams);
+            if (best) return best;
+        }
+
+        // 2. Neu chua co stream truc tiep, bat link video.javdock.com/p/...
+        var playerMatch = sourceText.match(/(https?:\\?\/\\?\/video\.javdock\.com\\?\/p\\?\/[^\s"'<>\\]+)/i);
+        if (playerMatch) {
+            var pUrl = StreamExtractor.unescapeUrl(playerMatch[1]);
+            if (!JavdockStreamFilter.isAdOrTrackingUrl(pUrl)) {
+                return pUrl;
+            }
+        }
+
+        // 3. Fallback: lay tham so page= hoac referrer= tro den video.javdock.com
+        var encodedPageMatch = sourceText.match(/[?&](?:page|referrer)=([^&"'\s]+)/i);
+        if (encodedPageMatch && encodedPageMatch[1]) {
+            try {
+                var decodedOnce = decodeURIComponent(encodedPageMatch[1]);
+                var decodedTwice = decodeURIComponent(decodedOnce);
+                var target = decodedTwice.indexOf("http") === 0 ? decodedTwice : decodedOnce;
+                if (target.indexOf("video.javdock.com") !== -1 && !JavdockStreamFilter.isAdOrTrackingUrl(target)) {
+                    return target;
+                }
+            } catch (e) {}
+        }
+
+        return "";
     }
 };
 
@@ -184,12 +253,18 @@ var StreamExtractor = {
         var unique = [];
         for (var i = 0; i < candidates.length; i++) {
             var u = StreamExtractor.unescapeUrl(candidates[i]);
-            if (u && u.indexOf("http") === 0 && unique.indexOf(u) === -1) {
+            if (
+                u &&
+                u.indexOf("http") === 0 &&
+                !JavdockStreamFilter.isAdOrTrackingUrl(u) &&
+                unique.indexOf(u) === -1
+            ) {
                 unique.push(u);
             }
         }
         if (unique.length === 0) return "";
 
+        // Uu tien master.m3u8 -> 1080p -> 720p -> m3u8 bat ky -> mp4 bat ky
         var priorities = [
             /master\.m3u8/i,
             /1080p.*\.(m3u8|mp4)/i,
@@ -212,47 +287,111 @@ var StreamExtractor = {
         if (!sourceText) return [];
         var found = [];
 
-        // Bat link .m3u8 / .mp4 truc tiep hoac da escape
         var streamRegex = /(https?:\\?\/\\?\/[^\s"'<>\\]+\.(?:m3u8|mp4)(?:[^\s"'<>\\]*)?)/gi;
         var match;
         while ((match = streamRegex.exec(sourceText)) !== null) {
-            found.push(StreamExtractor.unescapeUrl(match[1]));
+            var u1 = StreamExtractor.unescapeUrl(match[1]);
+            if (!JavdockStreamFilter.isAdOrTrackingUrl(u1)) {
+                found.push(u1);
+            }
         }
 
-        // Bat link trong thuoc tinh <source src="..."> hoac file:"..." / src:"..."
         var attrRegex = /(?:file|src|url)\s*[:=]\s*["'](https?:[^"']+\.(?:m3u8|mp4)[^"']*)["']/gi;
         while ((match = attrRegex.exec(sourceText)) !== null) {
-            found.push(StreamExtractor.unescapeUrl(match[1]));
+            var u2 = StreamExtractor.unescapeUrl(match[1]);
+            if (!JavdockStreamFilter.isAdOrTrackingUrl(u2)) {
+                found.push(u2);
+            }
         }
 
         return found;
     },
 
+    extractTsPlayerData: function (html) {
+        if (!html) return null;
+
+        var wrapperMatch = html.match(/<[^>]*\bdata-ts-live=["']([^"']+)["'][^>]*>/i);
+        if (!wrapperMatch) return null;
+
+        var tag = wrapperMatch[0];
+        var tsLive = wrapperMatch[1] || "";
+        var idMatch = tag.match(/\bdata-ts-id=["']([^"']+)["']/i);
+        var verMatch = tag.match(/\bdata-ts-ver=["']([^"']+)["']/i);
+
+        return {
+            tsLive: StreamExtractor.unescapeUrl(tsLive),
+            tsId: idMatch ? idMatch[1] : "",
+            tsVer: verMatch ? verMatch[1] : ""
+        };
+    },
+
+    extractJwEmbedPayload: function (html) {
+        if (!html) return null;
+
+        var cfgMatch = html.match(/<div[^>]*id=["']jwplayer["'][^>]*\bdata-config=["']([^"']+)["'][^>]*>/i);
+        if (!cfgMatch) return null;
+
+        var fileIdMatch = html.match(/<meta[^>]*name=["']file_id["'][^>]*\bcontent=["']([^"']*)["'][^>]*>/i);
+        var xRegMatch = html.match(/<meta[^>]*name=["']x_reg["'][^>]*\bcontent=["']([^"']*)["'][^>]*>/i);
+        var mainJsMatch = html.match(/<script[^>]*\bsrc=["']([^"']*main\.js[^"']*)["'][^>]*>/i);
+
+        var rawXReg = xRegMatch ? xRegMatch[1] : "";
+        var decodedXReg = rawXReg ? StreamExtractor.decodeBase64(rawXReg) : "";
+
+        return {
+            dataConfig: cfgMatch[1],
+            fileId: fileIdMatch ? fileIdMatch[1] : "",
+            xRegRaw: rawXReg,
+            xReg: decodedXReg || rawXReg,
+            mainJsSrc: mainJsMatch ? StreamExtractor.unescapeUrl(mainJsMatch[1]) : "/main.js?ver=0.17.0"
+        };
+    },
+
+    decryptJwConfig: function (payload) {
+        // Gan logic giai ma tu /main.js?ver=0.17.0 vao day khi co.
+        if (!payload || !payload.dataConfig) return "";
+        var decoded = StreamExtractor.decodeBase64(payload.dataConfig);
+        if (decoded) {
+            var streams = StreamExtractor.extractDirectStreams(decoded);
+            var best = StreamExtractor.pickBestStreamUrl(streams);
+            if (best) return best;
+        }
+        return "";
+    },
+
     extractIframeUrl: function (html) {
         if (!html) return "";
 
-        // Uu tien iframe nam trong vung player / video container
-        var playerBlockMatch = html.match(/<(?:div|section)[^>]*class=["'][^"']*(?:player|video-frame|embed-responsive|entry-content)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section)>/i);
+        var realFromFilter = JavdockStreamFilter.extractRealPlayerOrStreamUrl(html);
+        if (realFromFilter && !/\.(m3u8|mp4)(\?|$)/i.test(realFromFilter)) {
+            return realFromFilter;
+        }
+
+        var playerBlockMatch = html.match(/<(?:div|section)[^>]*class=["'][^"']*(?:player|video-frame|embed-responsive|entry-content|video-player-area)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section)>/i);
         var searchScope = playerBlockMatch ? playerBlockMatch[1] : html;
 
         var iframeMatch = searchScope.match(/<iframe[^>]*\b(?:src|data-src)=["']([^"']+)["'][^>]*>/i)
             || html.match(/<iframe[^>]*\b(?:src|data-src)=["']([^"']+)["'][^>]*>/i);
         if (iframeMatch && iframeMatch[1]) {
             var iframeUrl = StreamExtractor.unescapeUrl(iframeMatch[1]);
-            if (iframeUrl.indexOf("//") === 0) {
-                iframeUrl = "https:" + iframeUrl;
+            if (iframeUrl.indexOf("//") === 0) iframeUrl = "https:" + iframeUrl;
+            if (!JavdockStreamFilter.isAdOrTrackingUrl(iframeUrl)) {
+                return iframeUrl;
             }
-            return iframeUrl;
         }
 
         var embedLinkMatch = html.match(/(?:data-embed|data-src|data-url)=["']([^"']+)["']/i);
         if (embedLinkMatch && embedLinkMatch[1]) {
             var rawEmbed = embedLinkMatch[1];
-            var decoded = StreamExtractor.decodeBase64(rawEmbed);
-            if (decoded && decoded.indexOf("http") === 0) {
-                return StreamExtractor.unescapeUrl(decoded);
+            var candidate = rawEmbed;
+            if (rawEmbed.indexOf("http") !== 0) {
+                var b64 = StreamExtractor.decodeBase64(rawEmbed);
+                if (b64 && b64.indexOf("http") === 0) candidate = b64;
             }
-            return StreamExtractor.unescapeUrl(rawEmbed);
+            candidate = StreamExtractor.unescapeUrl(candidate);
+            if (candidate && !JavdockStreamFilter.isAdOrTrackingUrl(candidate)) {
+                return candidate;
+            }
         }
 
         return "";
@@ -261,7 +400,7 @@ var StreamExtractor = {
     extractServers: function (html) {
         var servers = [];
 
-        // 1. Cac nut chon server co data-embed / data-url
+        // 1. Nut chon server co data-embed / data-url
         var btnRegex = /<(?:button|a|li)[^>]*\b(?:data-embed|data-url)=["']([^"']+)["'][^>]*>([\s\S]*?)<\/(?:button|a|li)>/gi;
         var btnMatch;
         while ((btnMatch = btnRegex.exec(html)) !== null) {
@@ -270,12 +409,10 @@ var StreamExtractor = {
             var candidate = rawVal;
             if (rawVal.indexOf("http") !== 0) {
                 var b64 = StreamExtractor.decodeBase64(rawVal);
-                if (b64 && b64.indexOf("http") === 0) {
-                    candidate = b64;
-                }
+                if (b64 && b64.indexOf("http") === 0) candidate = b64;
             }
             candidate = StreamExtractor.unescapeUrl(candidate);
-            if (candidate && candidate.indexOf("http") === 0) {
+            if (candidate && candidate.indexOf("http") === 0 && !JavdockStreamFilter.isAdOrTrackingUrl(candidate)) {
                 servers.push({
                     name: serverLabel,
                     episodes: [{
@@ -303,13 +440,43 @@ var StreamExtractor = {
             }
         }
 
-        // 3. Fallback iframe / embed url
+        // 3. Iframe hoac video.javdock.com/p/...
         if (servers.length === 0) {
             var iframeUrl = StreamExtractor.extractIframeUrl(html);
+            if (iframeUrl) {
+                servers.push({
+                    name: "Embed Server",
+                    episodes: [{
+                        id: iframeUrl,
+                        name: "Full",
+                        slug: "full"
+                    }]
+                });
+            }
+        }
+
+        // 4. Fallback payload data-ts-live (#player-wrapper)
+        if (servers.length === 0) {
+            var tsData = StreamExtractor.extractTsPlayerData(html);
+            if (tsData && tsData.tsLive) {
+                servers.push({
+                    name: "TS Player",
+                    episodes: [{
+                        id: "ts://player?live=" + encodeURIComponent(tsData.tsLive) +
+                            "&id=" + encodeURIComponent(tsData.tsId) +
+                            "&ver=" + encodeURIComponent(tsData.tsVer),
+                        name: "Full",
+                        slug: "full"
+                    }]
+                });
+            }
+        }
+
+        if (servers.length === 0) {
             servers.push({
-                name: iframeUrl ? "Embed Server" : "Unknown",
+                name: "Unknown",
                 episodes: [{
-                    id: iframeUrl,
+                    id: "",
                     name: "Full",
                     slug: "full"
                 }]
@@ -336,6 +503,7 @@ function parseMovieDetail(html) {
         var thumb = thumbMatch ? StreamExtractor.unescapeUrl(thumbMatch[1]) : "";
 
         var servers = StreamExtractor.extractServers(srcHtml);
+        var tsData = StreamExtractor.extractTsPlayerData(srcHtml);
 
         var codeMatch = srcHtml.match(/\b([A-Z]{2,6}-\d{2,5})\b/);
         var statusCode = codeMatch ? codeMatch[1] : "Full";
@@ -351,7 +519,7 @@ function parseMovieDetail(html) {
         }
 
         return JSON.stringify({
-            id: "",
+            id: tsData ? tsData.tsId : "",
             title: title,
             posterUrl: thumb,
             backdropUrl: thumb,
@@ -388,7 +556,10 @@ function parseDetailResponse(html, fallbackUrl) {
             });
         }
 
-        var resolvedUrl = StreamExtractor.extractIframeUrl(srcHtml) || StreamExtractor.unescapeUrl(fallbackUrl || "");
+        var cleanFallback = JavdockStreamFilter.isAdOrTrackingUrl(fallbackUrl)
+            ? ""
+            : StreamExtractor.unescapeUrl(fallbackUrl || "");
+        var resolvedUrl = StreamExtractor.extractIframeUrl(srcHtml) || cleanFallback;
         var isDirectNow = /\.(m3u8|mp4)(\?|$)/i.test(resolvedUrl);
 
         return JSON.stringify({
@@ -400,7 +571,7 @@ function parseDetailResponse(html, fallbackUrl) {
         });
     } catch (e) {
         return JSON.stringify({
-            url: fallbackUrl || "",
+            url: JavdockStreamFilter.isAdOrTrackingUrl(fallbackUrl) ? "" : (fallbackUrl || ""),
             headers: StreamExtractor.defaultHeaders,
             subtitles: [],
             isEmbed: true
@@ -423,7 +594,19 @@ function parseEmbedResponse(html, fallbackUrl) {
             });
         }
 
-        // Neu trong iframe co iframe/script chua link stream
+        var jwPayload = StreamExtractor.extractJwEmbedPayload(srcHtml);
+        if (jwPayload) {
+            var decryptedUrl = StreamExtractor.decryptJwConfig(jwPayload);
+            if (decryptedUrl) {
+                return JSON.stringify({
+                    url: decryptedUrl,
+                    headers: StreamExtractor.defaultHeaders,
+                    subtitles: [],
+                    isEmbed: false
+                });
+            }
+        }
+
         var nestedIframe = StreamExtractor.extractIframeUrl(srcHtml);
         if (nestedIframe && nestedIframe !== fallbackUrl) {
             return JSON.stringify({
@@ -434,15 +617,19 @@ function parseEmbedResponse(html, fallbackUrl) {
             });
         }
 
+        var safeFallback = JavdockStreamFilter.isAdOrTrackingUrl(fallbackUrl)
+            ? ""
+            : StreamExtractor.unescapeUrl(fallbackUrl || "");
+
         return JSON.stringify({
-            url: StreamExtractor.unescapeUrl(fallbackUrl || ""),
+            url: safeFallback,
             headers: StreamExtractor.defaultHeaders,
             subtitles: [],
             isEmbed: false
         });
     } catch (e) {
         return JSON.stringify({
-            url: fallbackUrl || "",
+            url: JavdockStreamFilter.isAdOrTrackingUrl(fallbackUrl) ? "" : (fallbackUrl || ""),
             headers: StreamExtractor.defaultHeaders,
             subtitles: [],
             isEmbed: false
@@ -458,7 +645,6 @@ function parseListResponse(html) {
     var responseHtml = html || "";
     var moviesMap = {};
 
-    // Tach cac card video pho bien tren giao dien WordPress / tube
     var articleParts = responseHtml.split(/<(?:article|div|li)[^>]*(?:class=["'][^"']*(?:video|thumb|post|item)[^"']*["']|id=["'](?:post|video)-[^"']*["'])[^>]*>/i);
 
     for (var i = 1; i < articleParts.length; i++) {
