@@ -16,7 +16,7 @@ function getManifest() {
         "isAdult": false,
         "type": "MOVIE",
         "layoutType": "VERTICAL",
-        "playerType": "embedtoexoplayer"
+        "playerType": "embed"
     });
 }
 
@@ -392,46 +392,31 @@ function parseEmbedResponse(html, sourceUrl) {
             return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
         }
 
+        // 1. Bóc trực tiếp link .m3u8 hoặc .mp4
         var directUrl = extractDirectMediaUrl(text, origin);
         if (directUrl) {
             return buildStreamResult(directUrl, referer, false);
         }
 
+        // 2. Bóc từ JSON nếu có
         if (text.charAt(0) === "{" || text.charAt(0) === "[") {
             var parsed = JSON.parse(text);
             var item = (typeof parsed.length === "number") ? parsed[0] : parsed;
             var jsonUrl = pickUrlFromJson(item);
             if (jsonUrl) {
-                var resolvedJsonUrl = resolveUrl(jsonUrl, origin);
-                var needNext = resolvedJsonUrl.indexOf(".m3u8") === -1 &&
-                               resolvedJsonUrl.indexOf(".mp4") === -1 &&
-                               (resolvedJsonUrl.indexOf("/video/") !== -1 || resolvedJsonUrl.indexOf("embed") !== -1);
-                return buildStreamResult(resolvedJsonUrl, referer, needNext);
+                var resolved = resolveUrl(jsonUrl, origin);
+                var isDirect = /\.(m3u8|mp4)(\?|$)/i.test(resolved);
+                return buildStreamResult(resolved, referer, !isDirect);
             }
         }
 
-        var muMatch = text.match(/[?&]mu=(https?%3A%2F%2F[^&"'\s]+)/i);
-        if (muMatch && muMatch[1]) {
-            return buildStreamResult(decodeURIComponent(muMatch[1]), referer, false);
-        }
-
-        var subIframe = text.match(/<iframe[^>]+src="([^"]+)"/i);
-        if (subIframe && subIframe[1]) {
-            var nextEmbed = resolveUrl(subIframe[1].replace(/^\s+|\s+$/g, ""), origin);
-            if (nextEmbed !== sourceUrl) {
-                return buildStreamResult(nextEmbed, referer, true);
-            }
-        }
-
-        if (sourceUrl && sourceUrl.indexOf("streamvsmov.com/video/") !== -1) {
-            return buildStreamResult(sourceUrl, BASE_URL + "/", false);
-        }
-
+        // 3. Không tìm thấy link stream trực tiếp -> trả rỗng để tránh ép phát trang embed gây màn hình đen
         return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
     } catch (e) {
         return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
     }
 }
+
 
 function parseCategoriesResponse(html) {
     var list = [];
