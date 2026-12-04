@@ -1,6 +1,6 @@
 // =============================================================================
 // VAAPP Plugin - TVHAY (tvhay.buzz)
-// Tương thích QuickJS Engine (ES5) - Đã tối ưu bóc link .m3u8 & embed fallback
+// Sắp xếp tập tăng dần (1 -> N) & tối ưu xử lý link phát tránh màn hình đen
 // =============================================================================
 
 var BASE_URL = "https://tvhay.buzz";
@@ -10,7 +10,7 @@ function getManifest() {
     return JSON.stringify({
         id: "tvhay_buzz",
         name: "TVHAY",
-        version: "1.3.0",
+        version: "1.4.0",
         baseUrl: BASE_URL,
         iconUrl: "https://tvhay.buzz/favicon.png",
         isEnabled: true,
@@ -120,6 +120,43 @@ function absUrl(url, origin) {
     if (u.indexOf("//") === 0) return "https:" + u;
     var base = origin || BASE_URL;
     return u.charAt(0) === "/" ? (base + u) : (base + "/" + u);
+}
+
+/**
+ * Rút trích số thứ tự tập để sắp xếp 1 -> N
+ */
+function extractEpisodeNumber(label, href, fallbackIndex) {
+    var mLabel = String(label || "").match(/(\d+)/);
+    if (mLabel && mLabel[1]) {
+        return parseInt(mLabel[1], 10);
+    }
+    var mHref = String(href || "").match(/tap[-_]?(\d+)/i);
+    if (mHref && mHref[1]) {
+        return parseInt(mHref[1], 10);
+    }
+    return fallbackIndex;
+}
+
+/**
+ * Sắp xếp mảng tập theo thứ tự từ nhỏ đến lớn
+ */
+function sortEpisodesAscending(episodes) {
+    var list = episodes.slice(0);
+    list.sort(function(a, b) {
+        var na = (typeof a._epNum === "number") ? a._epNum : 999999;
+        var nb = (typeof b._epNum === "number") ? b._epNum : 999999;
+        if (na !== nb) return na - nb;
+        return (a._order || 0) - (b._order || 0);
+    });
+    var cleaned = [];
+    for (var i = 0; i < list.length; i++) {
+        cleaned.push({
+            id: list[i].id,
+            name: list[i].name,
+            slug: list[i].slug
+        });
+    }
+    return cleaned;
 }
 
 function findStreamUrl(text, origin) {
@@ -283,32 +320,37 @@ function parseMovieDetail(html) {
             mainPart = src.substring(0, relIdx);
         }
 
-        var episodes = [];
+        var rawEpisodes = [];
         var seenEp = {};
         var epGridMatch = mainPart.match(/<div[^>]*class="[^"]*ep-grid[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
         var epSourceHtml = epGridMatch ? epGridMatch[1] : mainPart;
 
         var epRe = /<a[^>]*href="([^"]*\/xem\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
         var em;
-        var idx = 1;
+        var order = 0;
 
         while ((em = epRe.exec(epSourceHtml)) !== null) {
             var href = cleanText(em[1]).replace(/^\/+/, "");
             if (!href || seenEp[href]) continue;
             seenEp[href] = true;
+            order++;
 
             var numOrText = cleanText(em[2].replace(/<[^>]+>/g, ""));
+            var epNum = extractEpisodeNumber(numOrText, href, order);
             var epName = /^\d+$/.test(numOrText)
                 ? ("Tập " + numOrText)
-                : (numOrText.indexOf("Tập") === 0 ? numOrText : ("Tập " + idx));
+                : (numOrText.indexOf("Tập") === 0 ? numOrText : ("Tập " + epNum));
 
-            episodes.push({
+            rawEpisodes.push({
                 id: href,
                 name: epName,
-                slug: href
+                slug: href,
+                _epNum: epNum,
+                _order: order
             });
-            idx++;
         }
+
+        var episodes = sortEpisodesAscending(rawEpisodes);
 
         var sourceTitleMatch = mainPart.match(/<div[^>]*class="[^"]*source-title[^"]*"[^>]*>[\s\S]*?<\/i>\s*([^<]+)<\/div>/i);
         var baseSourceName = sourceTitleMatch ? cleanText(sourceTitleMatch[1]) : "Server Chính";
@@ -353,11 +395,13 @@ function parseDetailResponse(html) {
     try {
         var src = String(html || "");
 
+        // 1. Ưu tiên link .m3u8 / .mp4 nếu xuất hiện sẵn trong HTML trang xem
         var direct = findStreamUrl(src, BASE_URL);
         if (direct) {
             return makePlayerPayload(direct, BASE_URL + "/", false);
         }
 
+        // 2. Lấy iframe#movie-iframe
         var iframeMatch =
             src.match(/<iframe[^>]*id="movie-iframe"[^>]*src="([^"]+)"/i) ||
             src.match(/<iframe[^>]*src="([^"]+)"[^>]*id="movie-iframe"/i) ||
@@ -382,21 +426,20 @@ function parseEmbedResponse(html, sourceUrl) {
         var origin = getOrigin(sourceUrl, "https://v15.streamvsmov.com");
         var referer = sourceUrl || (origin + "/");
 
-        if (!text) {
-            return sourceUrl ? makePlayerPayload(sourceUrl, BASE_URL + "/", true) : JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
-        }
-
+        // 1. Bóc trực tiếp .m3u8 hoặc .mp4 từ response embed
         var stream = findStreamUrl(text, origin);
         if (stream) {
             return makePlayerPayload(stream, referer, false);
         }
 
+        // 2. Bóc từ tham số mu= nếu có
         var muMatch = text.match(/[?&]mu=(https?%3A%2F%2F[^&"'\s]+)/i);
         if (muMatch && muMatch[1]) {
             return makePlayerPayload(decodeURIComponent(muMatch[1]), referer, false);
         }
 
-        if (text.charAt(0) === "{" || text.charAt(0) === "[") {
+        // 3. Bóc từ JSON nếu có
+        if (text && (text.charAt(0) === "{" || text.charAt(0) === "[")) {
             var data = JSON.parse(text);
             var obj = (typeof data.length === "number") ? data[0] : data;
             if (obj && typeof obj === "object") {
@@ -409,13 +452,15 @@ function parseEmbedResponse(html, sourceUrl) {
             }
         }
 
-        if (sourceUrl && sourceUrl.indexOf("streamvsmov.com/video/") !== -1) {
+        // 4. Nếu response embed không chứa sẵn .m3u8 tĩnh, trả về link embed với isEmbed: true
+        // và Referer là trang chủ/trang phim để WebView/player thử tải
+        if (sourceUrl) {
             return makePlayerPayload(sourceUrl, BASE_URL + "/", true);
         }
 
         return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
     } catch (e) {
-        if (sourceUrl && sourceUrl.indexOf("streamvsmov.com/video/") !== -1) {
+        if (sourceUrl) {
             return makePlayerPayload(sourceUrl, BASE_URL + "/", true);
         }
         return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
