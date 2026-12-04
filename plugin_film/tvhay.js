@@ -9,7 +9,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "tvhay_buzz",
         "name": "TVHAY",
-        "version": "1.1.2",
+        "version": "1.1.3",
         "baseUrl": BASE_URL,
         "iconUrl": "https://tvhay.buzz/favicon.png",
         "isEnabled": true,
