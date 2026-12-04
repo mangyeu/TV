@@ -17,16 +17,16 @@ function getManifest() {
         isAdult: false,
         type: "MOVIE",
         layoutType: "VERTICAL",
-        playerType: "auto"
+        playerType: "embed"
     });
 }
 
 function getHomeSections() {
     return JSON.stringify([
-        { slug: "phim-moi", title: "Mới Cập Nhật", type: "Horizontal", path: "" },
         { slug: "phim-bo", title: "Phim Bộ Mới", type: "Horizontal", path: "" },
         { slug: "phim-le", title: "Phim Lẻ Mới", type: "Horizontal", path: "" },
-        { slug: "short-drama", title: "Short Drama", type: "Horizontal", path: "" }
+        { slug: "short-drama", title: "Short Drama", type: "Horizontal", path: "" },
+        { slug: "phim-moi", title: "Mới Cập Nhật", type: "Gird", path: "" }
     ]);
 }
 
