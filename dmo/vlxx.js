@@ -8,7 +8,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "vlxx",
         "name": "VLXX",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "baseUrl": BASE_URL,
         "iconUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/vlxx.ico",
         "isEnabled": true,
@@ -208,7 +208,8 @@ function parseMovieDetail(html) {
             }
         }
 
-        var servers = [];
+        var rawServers = [];
+        var seenServerIds = {};
 
         var canonicalMatch = html.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)
             || html.match(/<meta[^>]*property=["']og:url["'][^>]*content=["']([^"']+)["']/i);
@@ -219,26 +220,45 @@ function parseMovieDetail(html) {
 
         while ((srvMatch = serverRegex.exec(html)) !== null) {
             var serverId = srvMatch[1];
-            servers.push({
-                name: "Server #" + serverId,
+            if (!seenServerIds[serverId]) {
+                seenServerIds[serverId] = true;
+                rawServers.push({
+                    id: serverId,
+                    name: serverId === "2" ? "Server #2 (Ưu tiên)" : "Server #" + serverId,
+                    episodes: [{
+                        id: pageUrl + "#s" + serverId,
+                        name: "Full",
+                        slug: "full-s" + serverId
+                    }]
+                });
+            }
+        }
+
+        if (rawServers.length === 0 && pageUrl) {
+            rawServers.push({
+                id: "2",
+                name: "Server #2 (Ưu tiên)",
                 episodes: [{
-                    id: pageUrl + "#s" + serverId,
+                    id: pageUrl + "#s2",
                     name: "Full",
-                    slug: "full-s" + serverId
+                    slug: "full-s2"
                 }]
             });
         }
 
-        if (servers.length === 0 && pageUrl) {
-            servers.push({
-                name: "Server #1",
-                episodes: [{
-                    id: pageUrl + "#s1",
-                    name: "Full",
-                    slug: "full"
-                }]
-            });
-        }
+        // Đưa Server #2 lên đầu danh sách
+        rawServers.sort(function (a, b) {
+            if (a.id === "2" && b.id !== "2") return -1;
+            if (b.id === "2" && a.id !== "2") return 1;
+            return parseInt(a.id, 10) - parseInt(b.id, 10);
+        });
+
+        var servers = rawServers.map(function (srv) {
+            return {
+                name: srv.name,
+                episodes: srv.episodes
+            };
+        });
 
         return JSON.stringify({
             id: "",
@@ -281,7 +301,8 @@ function parseDetailResponse(html, fetchedUrl) {
             return JSON.stringify({ url: "", isEmbed: false, headers: {} });
         }
 
-        var serverId = "1";
+        // Mặc định ưu tiên Server #2 nếu URL không chỉ định #sX
+        var serverId = "2";
         if (fetchedUrl) {
             var fragMatch = fetchedUrl.match(/#s(\d+)/);
             if (fragMatch) serverId = fragMatch[1];
