@@ -11,63 +11,51 @@ function _safeJson(val, fallbackStr) {
         return fallbackStr;
     }
 }
-
-function getManifest() {
-    return _safeJson({
-        "id": "javdock",
-        "name": "JAVDock",
-        "version": "1.0.3",
-        "baseUrl": JAVDOCK_BASE_URL,
-        "iconUrl": JAVDOCK_BASE_URL + "/favicon.ico",
-        "isEnabled": true,
-        "isAdult": true,
-        "type": "VIDEO",
-        "playerType": "embedtoexoplay"
-    }, "{}");
-}
-
 function getPrimaryCategories() {
-    return _safeJson([
-        { name: "Mới cập nhật", slug: "recent" },
-        { name: "Không Che", slug: "uncensored" },
-        { name: "Có Che", slug: "censored" },
-        { name: "Subtitled", slug: "subtitled" },
-        { name: "Amateur", slug: "amateur" }
-    ], "[]");
+    var items = [
+        { id: "recent", name: "Mới cập nhật", title: "Mới cập nhật", slug: "recent", path: "/recent/", url: "https://javdock.com/recent/" },
+        { id: "uncensored", name: "Không Che", title: "Không Che", slug: "uncensored", path: "/uncensored/", url: "https://javdock.com/uncensored/" },
+        { id: "censored", name: "Có Che", title: "Có Che", slug: "censored", path: "/censored/", url: "https://javdock.com/censored/" },
+        { id: "subtitled", name: "Subtitled", title: "Subtitled", slug: "subtitled", path: "/subtitled/", url: "https://javdock.com/subtitled/" },
+        { id: "amateur", name: "Amateur", title: "Amateur", slug: "amateur", path: "/amateur/", url: "https://javdock.com/amateur/" }
+    ];
+    return JSON.stringify(items);
 }
 
 function getHomeSections() {
-    return _safeJson([
-        { slug: "popular", title: "Xem Nhiều", type: "Horizontal", path: "" },
-        { slug: "uncensored", title: "Uncensored", type: "Horizontal", path: "" },
-        { slug: "censored", title: "Censored", type: "Horizontal", path: "" },
-        { slug: "subtitled", title: "Subtitled", type: "Horizontal", path: "" },
-        { slug: "recent", title: "Video Mới Cập Nhật", type: "Grid", path: "" }
-    ], "[]");
+    var sections = [
+        { id: "popular", slug: "popular", name: "Xem Nhiều", title: "Xem Nhiều", type: "Horizontal", path: "", url: "https://javdock.com/popular/" },
+        { id: "uncensored", slug: "uncensored", name: "Uncensored", title: "Uncensored", type: "Horizontal", path: "", url: "https://javdock.com/uncensored/" },
+        { id: "censored", slug: "censored", name: "Censored", title: "Censored", type: "Horizontal", path: "", url: "https://javdock.com/censored/" },
+        { id: "subtitled", slug: "subtitled", name: "Subtitled", title: "Subtitled", type: "Horizontal", path: "", url: "https://javdock.com/subtitled/" },
+        { id: "recent", slug: "recent", name: "Video Mới Cập Nhật", title: "Video Mới Cập Nhật", type: "Grid", path: "", url: "https://javdock.com/recent/" }
+    ];
+    return JSON.stringify(sections);
 }
 
 function getFilterConfig() {
-    return _safeJson({
+    return JSON.stringify({
         sort: [
-            { name: "Mới nhất", value: "recent" },
-            { name: "Xem nhiều hôm nay", value: "popular/today" },
-            { name: "Xem nhiều trong tuần", value: "popular/week" },
-            { name: "Xem nhiều trong tháng", value: "popular/month" },
-            { name: "Xem nhiều tất cả", value: "popular" },
-            { name: "Đánh giá cao", value: "top-rated" }
+            { name: "Mới nhất", label: "Mới nhất", value: "recent" },
+            { name: "Xem nhiều hôm nay", label: "Xem nhiều hôm nay", value: "popular/today" },
+            { name: "Xem nhiều trong tuần", label: "Xem nhiều trong tuần", value: "popular/week" },
+            { name: "Xem nhiều trong tháng", label: "Xem nhiều trong tháng", value: "popular/month" },
+            { name: "Xem nhiều tất cả", label: "Xem nhiều tất cả", value: "popular" },
+            { name: "Đánh giá cao", label: "Đánh giá cao", value: "top-rated" }
         ],
         category: [
-            { name: "Uncensored", value: "uncensored" },
-            { name: "Censored", value: "censored" },
-            { name: "Subtitled", value: "subtitled" },
-            { name: "Amateur", value: "amateur" },
-            { name: "Creampie", value: "creampie" },
-            { name: "Big Tits", value: "big-tits" },
-            { name: "Mature", value: "mature" },
-            { name: "Hardcore", value: "hardcore" }
+            { name: "Uncensored", label: "Uncensored", value: "uncensored" },
+            { name: "Censored", label: "Censored", value: "censored" },
+            { name: "Subtitled", label: "Subtitled", value: "subtitled" },
+            { name: "Amateur", label: "Amateur", value: "amateur" },
+            { name: "Creampie", label: "Creampie", value: "creampie" },
+            { name: "Big Tits", label: "Big Tits", value: "big-tits" },
+            { name: "Mature", label: "Mature", value: "mature" },
+            { name: "Hardcore", label: "Hardcore", value: "hardcore" }
         ]
-    }, '{"sort":[],"category":[]}');
+    });
 }
+
 
 // =============================================================================
 // 2. URL GENERATION (QUICKJS -> REPOSITORY FETCH)
