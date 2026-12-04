@@ -1,22 +1,27 @@
 // =============================================================================
-// VAAPP Plugin - TVHAY (tvhay.buzz) - ES5 Compatible
+// VAAPP Plugin - TVHAY (tvhay.buzz)
+// Tối ưu cho QuickJS Engine + Repository (Kotlin)
 // =============================================================================
 
 var BASE_URL = "https://tvhay.buzz";
-var DEFAULT_UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+var DEFAULT_UA = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+
+// -----------------------------------------------------------------------------
+// 1. CẤU HÌNH
+// -----------------------------------------------------------------------------
 
 function getManifest() {
     return JSON.stringify({
-        "id": "tvhay_buzz",
-        "name": "TVHAY",
-        "version": "1.1.3",
-        "baseUrl": BASE_URL,
-        "iconUrl": "https://tvhay.buzz/favicon.png",
-        "isEnabled": true,
-        "isAdult": false,
-        "type": "MOVIE",
-        "layoutType": "VERTICAL",
-        "playerType": "embed"
+        id: "tvhay_buzz",
+        name: "TVHAY",
+        version: "1.2.0",
+        baseUrl: BASE_URL,
+        iconUrl: "https://tvhay.buzz/favicon.png",
+        isEnabled: true,
+        isAdult: false,
+        type: "MOVIE",
+        layoutType: "VERTICAL",
+        playerType: "embed"
     });
 }
 
@@ -60,37 +65,49 @@ function getFilterConfig() {
     });
 }
 
+// -----------------------------------------------------------------------------
+// 2. SINH URL CHO REPOSITORY
+// -----------------------------------------------------------------------------
+
 function getUrlList(slug, filtersJson) {
-    var filters = {};
-    try { filters = JSON.parse(filtersJson || "{}"); } catch (e) {}
-    var page = filters.page || 1;
-    var cleanSlug = String(slug || "").replace(/^\/+/, "");
-    return BASE_URL + "/" + cleanSlug + (page > 1 ? "?page=" + page : "");
+    var page = 1;
+    try {
+        var f = JSON.parse(filtersJson || "{}");
+        if (f && f.page) page = Number(f.page) || 1;
+    } catch (e) {}
+    var clean = String(slug || "").replace(/^\/+/, "");
+    return BASE_URL + "/" + clean + (page > 1 ? "?page=" + page : "");
 }
 
 function getUrlSearch(keyword, filtersJson) {
-    var filters = {};
-    try { filters = JSON.parse(filtersJson || "{}"); } catch (e) {}
-    var page = filters.page || 1;
+    var page = 1;
+    try {
+        var f = JSON.parse(filtersJson || "{}");
+        if (f && f.page) page = Number(f.page) || 1;
+    } catch (e) {}
     return BASE_URL + "/index.php?view=ajax-search&keyword=" + encodeURIComponent(keyword || "") + "&page=" + page;
 }
 
-function getUrlDetail(slug) {
-    var clean = String(slug || "").replace(/^\s+|\s+$/g, "");
-    if (!clean) return BASE_URL;
-    if (/^https?:\/\//i.test(clean)) return clean;
-    clean = clean.replace(/^\/+/, "");
-    if (clean.indexOf("xem/") === 0 || clean.indexOf("phim/") === 0) {
-        return BASE_URL + "/" + clean;
+function getUrlDetail(slugOrWatchPath) {
+    var s = String(slugOrWatchPath || "").trim();
+    if (!s) return BASE_URL;
+    if (/^https?:\/\//i.test(s)) return s;
+    s = s.replace(/^\/+/, "");
+    if (s.indexOf("xem/") === 0 || s.indexOf("phim/") === 0) {
+        return BASE_URL + "/" + s;
     }
-    return BASE_URL + "/phim/" + clean;
+    return BASE_URL + "/phim/" + s;
 }
 
 function getUrlCategories() { return BASE_URL; }
 function getUrlCountries() { return BASE_URL; }
 function getUrlYears() { return BASE_URL; }
 
-function decodeHtml(str) {
+// -----------------------------------------------------------------------------
+// 3. HÀM HỖ TRỢ PARSE & BÓC LINK
+// -----------------------------------------------------------------------------
+
+function cleanText(str) {
     if (!str) return "";
     return String(str)
         .replace(/&amp;/g, "&")
@@ -99,7 +116,17 @@ function decodeHtml(str) {
         .replace(/&quot;/g, '"')
         .replace(/&#039;/g, "'")
         .replace(/&#39;/g, "'")
-        .replace(/^\s+|\s+$/g, "");
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+function absUrl(url, origin) {
+    var u = cleanText(url).replace(/\\\//g, "/");
+    if (!u) return "";
+    if (/^https?:\/\//i.test(u)) return u;
+    if (u.indexOf("//") === 0) return "https:" + u;
+    var base = origin || BASE_URL;
+    return u.charAt(0) === "/" ? (base + u) : (base + "/" + u);
 }
 
 function getOrigin(url, fallback) {
@@ -107,80 +134,41 @@ function getOrigin(url, fallback) {
     return m ? m[1] : (fallback || "https://v15.streamvsmov.com");
 }
 
-function resolveUrl(rawUrl, baseOrigin) {
-    var u = decodeHtml(String(rawUrl || "")).replace(/\\\//g, "/");
-    if (!u) return "";
-    if (/^https?:\/\//i.test(u)) return u;
-    if (u.indexOf("//") === 0) return "https:" + u;
-    if (u.charAt(0) === "/") return (baseOrigin || BASE_URL) + u;
-    return (baseOrigin || BASE_URL) + "/" + u;
-}
-
-function detectMimeType(url) {
-    var lower = String(url || "").toLowerCase();
-    if (lower.indexOf(".m3u8") !== -1) return "application/x-mpegURL";
-    if (lower.indexOf(".mp4") !== -1) return "video/mp4";
-    return "";
-}
-
-function extractDirectMediaUrl(text, baseOrigin) {
+function findStreamUrl(text, origin) {
     if (!text) return "";
-    var normalized = String(text).replace(/\\\//g, "/");
-    var patterns = [
+    var s = String(text).replace(/\\\//g, "/");
+    var regs = [
         /(https?:\/\/[^"'\\\s<>]+\/stream\/[a-zA-Z0-9_-]+\/master\.m3u8(?:\?[^"'\\\s<>]*)?)/i,
         /(https?:\/\/[^"'\\\s<>]+\.m3u8(?:\?[^"'\\\s<>]*)?)/i,
         /(https?:\/\/[^"'\\\s<>]+\.mp4(?:\?[^"'\\\s<>]*)?)/i,
         /["'](\/stream\/[a-zA-Z0-9_-]+\/master\.m3u8(?:\?[^"']*)?)["']/i,
         /["'](\/[^"'\s<>]+\.(?:m3u8|mp4)(?:\?[^"'\s<>]*)?)["']/i
     ];
-    for (var i = 0; i < patterns.length; i++) {
-        var m = normalized.match(patterns[i]);
-        if (m && m[1]) {
-            return resolveUrl(m[1], baseOrigin);
-        }
+    for (var i = 0; i < regs.length; i++) {
+        var m = s.match(regs[i]);
+        if (m && m[1]) return absUrl(m[1], origin);
     }
     return "";
 }
 
-function pickUrlFromJson(obj) {
-    if (!obj || typeof obj !== "object") return "";
-    var keys = ["url", "file", "link", "stream", "src", "hls", "master", "playlist", "videoUrl", "video_url"];
-    for (var i = 0; i < keys.length; i++) {
-        var val = obj[keys[i]];
-        if (typeof val === "string" && /^https?:\/\//i.test(val.replace(/^\s+|\s+$/g, ""))) {
-            return val.replace(/^\s+|\s+$/g, "");
-        }
-    }
-    var nestedKeys = ["data", "result", "source", "sources", "player"];
-    for (var j = 0; j < nestedKeys.length; j++) {
-        var sub = obj[nestedKeys[j]];
-        if (sub && typeof sub === "object") {
-            if (typeof sub.length === "number" && sub.length > 0) {
-                var fromArr = pickUrlFromJson(sub[0]);
-                if (fromArr) return fromArr;
-            } else {
-                var fromObj = pickUrlFromJson(sub);
-                if (fromObj) return fromObj;
-            }
-        }
-    }
-    return "";
-}
-
-function buildStreamResult(url, refererUrl, isEmbedFlag) {
-    var finalUrl = String(url || "").replace(/^\s+|\s+$/g, "");
+function makePlayerPayload(url, referer, isEmbed) {
+    var finalUrl = String(url || "").trim();
     if (!finalUrl) {
         return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
     }
-    var origin = getOrigin(refererUrl, "https://v15.streamvsmov.com");
-    var mime = isEmbedFlag ? "" : detectMimeType(finalUrl);
-
+    var origin = getOrigin(referer, "https://v15.streamvsmov.com");
+    var lower = finalUrl.toLowerCase();
+    var mime = "";
+    if (!isEmbed) {
+        if (lower.indexOf(".m3u8") !== -1) mime = "application/x-mpegURL";
+        else if (lower.indexOf(".mp4") !== -1) mime = "video/mp4";
+    }
     return JSON.stringify({
         url: finalUrl,
-        isEmbed: !!isEmbedFlag,
+        isEmbed: !!isEmbed,
         mimeType: mime,
         headers: {
-            "Referer": refererUrl || (origin + "/"),
+            "Referer": referer || (origin + "/"),
             "Origin": origin,
             "User-Agent": DEFAULT_UA
         },
@@ -188,34 +176,34 @@ function buildStreamResult(url, refererUrl, isEmbedFlag) {
     });
 }
 
+// -----------------------------------------------------------------------------
+// 4. PARSER DANH SÁCH POSTER & TÌM KIẾM
+// -----------------------------------------------------------------------------
+
 function parseListResponse(html) {
     try {
         var items = [];
-        var blocks = String(html || "").split('<div class="movie-item">');
+        var parts = String(html || "").split('<div class="movie-item">');
+        for (var i = 1; i < parts.length; i++) {
+            var block = parts[i];
+            var hrefMatch = block.match(/href="\/phim\/([^"]+)"/);
+            if (!hrefMatch) continue;
 
-        for (var i = 1; i < blocks.length; i++) {
-            var block = blocks[i];
-            var linkMatch = block.match(/href="\/phim\/([^"]+)"/);
-            if (!linkMatch) continue;
-            var id = linkMatch[1].replace(/^\s+|\s+$/g, "");
-
+            var id = cleanText(hrefMatch[1]);
             var imgMatch = block.match(/<img[^>]+src="([^"]+)"/);
-            var posterUrl = imgMatch ? resolveUrl(imgMatch[1].replace(/^\s+|\s+$/g, ""), BASE_URL) : "";
+            var posterUrl = imgMatch ? absUrl(imgMatch[1], BASE_URL) : "";
 
-            var titleMatch = block.match(/<div class="movie-title">([^<]+)<\/div>/);
-            if (!titleMatch) {
-                titleMatch = block.match(/title="([^"]+)"/);
-            }
-            var title = titleMatch ? decodeHtml(titleMatch[1]) : "";
+            var titleMatch = block.match(/<div class="movie-title">([^<]+)<\/div>/) || block.match(/title="([^"]+)"/);
+            var title = titleMatch ? cleanText(titleMatch[1]) : "";
 
             var labelMatch = block.match(/<span class="movie-label">([^<]+)<\/span>/);
-            var quality = labelMatch ? decodeHtml(labelMatch[1]) : "";
+            var quality = labelMatch ? cleanText(labelMatch[1]) : "";
 
             var epMatch = block.match(/<span class="movie-ep-status">([^<]+)<\/span>/);
-            var episodeText = epMatch ? decodeHtml(epMatch[1]) : "";
+            var episodeText = epMatch ? cleanText(epMatch[1]) : "";
 
             var yearMatch = block.match(/<div class="movie-meta-short"[\s\S]*?<span[^>]*>(\d{4})<\/span>/);
-            var year = yearMatch ? parseInt(yearMatch[1], 10) : 0;
+            var year = yearMatch ? (parseInt(yearMatch[1], 10) || 0) : 0;
 
             items.push({
                 id: id,
@@ -229,17 +217,16 @@ function parseListResponse(html) {
 
         var currentPage = 1;
         var totalPages = 1;
-        var currentMatch = String(html || "").match(/<div class="pagination">[\s\S]*?<span class="current">(\d+)<\/span>/);
-        if (currentMatch) {
-            currentPage = parseInt(currentMatch[1], 10);
-        }
-        var pageMatches = String(html || "").match(/<div class="pagination">[\s\S]*?<\/div>/);
-        if (pageMatches) {
-            var nums = pageMatches[0].match(/>(\d+)</g);
+        var curMatch = String(html || "").match(/<div class="pagination">[\s\S]*?<span class="current">(\d+)<\/span>/);
+        if (curMatch) currentPage = parseInt(curMatch[1], 10) || 1;
+
+        var pagBlock = String(html || "").match(/<div class="pagination">[\s\S]*?<\/div>/);
+        if (pagBlock) {
+            var nums = pagBlock[0].match(/>(\d+)</g);
             if (nums) {
                 for (var j = 0; j < nums.length; j++) {
-                    var p = parseInt(nums[j].replace(/[><]/g, ""), 10);
-                    if (p > totalPages) totalPages = p;
+                    var n = parseInt(nums[j].replace(/[><]/g, ""), 10) || 1;
+                    if (n > totalPages) totalPages = n;
                 }
             }
         }
@@ -254,20 +241,20 @@ function parseListResponse(html) {
     }
 }
 
-function parseSearchResponse(responseStr) {
+function parseSearchResponse(raw) {
     try {
-        var trimmed = String(responseStr || "").replace(/^\s+|\s+$/g, "");
-        if (trimmed.charAt(0) === "[") {
-            var jsonData = JSON.parse(trimmed);
+        var text = String(raw || "").trim();
+        if (text.charAt(0) === "[") {
+            var arr = JSON.parse(text);
             var items = [];
-            for (var i = 0; i < jsonData.length; i++) {
-                var movie = jsonData[i];
+            for (var i = 0; i < arr.length; i++) {
+                var m = arr[i];
                 items.push({
-                    id: movie.slug,
-                    title: decodeHtml(movie.name),
-                    posterUrl: resolveUrl(movie.thumb || "", BASE_URL),
-                    quality: movie.lang || "",
-                    year: movie.year ? parseInt(movie.year, 10) : 0
+                    id: cleanText(m.slug),
+                    title: cleanText(m.name),
+                    posterUrl: absUrl(m.thumb || "", BASE_URL),
+                    quality: cleanText(m.lang || ""),
+                    year: m.year ? (parseInt(m.year, 10) || 0) : 0
                 });
             }
             return JSON.stringify({
@@ -275,66 +262,67 @@ function parseSearchResponse(responseStr) {
                 pagination: { currentPage: 1, totalPages: 1 }
             });
         }
-        return parseListResponse(responseStr);
+        return parseListResponse(text);
     } catch (e) {
         return JSON.stringify({ items: [], pagination: { currentPage: 1, totalPages: 1 } });
     }
 }
 
+// -----------------------------------------------------------------------------
+// 5. PARSER CHI TIẾT, SERVER, TẬP & LINK PHÁT
+// -----------------------------------------------------------------------------
+
 function parseMovieDetail(html) {
     try {
         var src = String(html || "");
         var titleMatch = src.match(/<h1[^>]*>([^<]+)<\/h1>/i) || src.match(/<title>([^<]+)<\/title>/i);
-        var title = titleMatch ? decodeHtml(titleMatch[1].split("-")[0]) : "";
+        var title = titleMatch ? cleanText(titleMatch[1].split("-")[0]) : "";
 
         var posterMatch = src.match(/<meta[^>]*property="og:image"[^>]*content="([^"]+)"/i);
-        var posterUrl = posterMatch ? resolveUrl(posterMatch[1].replace(/^\s+|\s+$/g, ""), BASE_URL) : "";
+        var posterUrl = posterMatch ? absUrl(posterMatch[1], BASE_URL) : "";
 
         var descMatch = src.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/i);
-        var description = descMatch ? decodeHtml(descMatch[1]) : "";
+        var description = descMatch ? cleanText(descMatch[1]) : "";
 
         var episodes = [];
-        var seenEp = {};
-        var epRegex = /<a[^>]*href="([^"]*\/xem\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
-        var epMatch;
+        var seen = {};
+        var epRe = /<a[^>]*href="([^"]*\/xem\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+        var em;
         var idx = 1;
 
-        while ((epMatch = epRegex.exec(src)) !== null) {
-            var href = decodeHtml(epMatch[1].replace(/^\s+|\s+$/g, "")).replace(/^\/+/, "");
-            if (!href || seenEp[href]) continue;
-            seenEp[href] = true;
+        while ((em = epRe.exec(src)) !== null) {
+            var href = cleanText(em[1]).replace(/^\/+/, "");
+            if (!href || seen[href]) continue;
+            seen[href] = true;
 
-            var label = decodeHtml(epMatch[2].replace(/<[^>]+>/g, ""));
+            var label = cleanText(em[2].replace(/<[^>]+>/g, ""));
             var epName = /^\d+$/.test(label) ? ("Tập " + label) : (label.indexOf("Tập") === 0 ? label : "Tập " + idx);
-
             episodes.push({ id: href, name: epName, slug: href });
             idx++;
         }
 
         if (episodes.length === 0) {
             var slugMatch = src.match(/\/(?:phim|xem)\/([^"'/?#]+)/i);
-            var movieSlug = slugMatch ? slugMatch[1] : "";
-            if (movieSlug) {
-                var defaultEp = "xem/" + movieSlug + "/tap-1?sv=0";
-                episodes.push({ id: defaultEp, name: "Tập 1", slug: defaultEp });
+            if (slugMatch && slugMatch[1]) {
+                var defaultId = "xem/" + slugMatch[1] + "/tap-1?sv=0";
+                episodes.push({ id: defaultId, name: "Tập 1", slug: defaultId });
             }
         }
 
         var servers = [];
-        var modeRegex = /<button[^>]*class="[^"]*btn-player-mode[^"]*"[^>]*onclick="changePlayerMode\('([^']+)'\)"[^>]*>([^<]+)<\/button>/gi;
-        var modeMatch;
-
-        while ((modeMatch = modeRegex.exec(src)) !== null) {
-            var modeVal = decodeHtml(modeMatch[1].replace(/^\s+|\s+$/g, ""));
-            var modeName = decodeHtml(modeMatch[2].replace(/^\s+|\s+$/g, ""));
+        var modeRe = /<button[^>]*class="[^"]*btn-player-mode[^"]*"[^>]*onclick="changePlayerMode\('([^']+)'\)"[^>]*>([^<]+)<\/button>/gi;
+        var mm;
+        while ((mm = modeRe.exec(src)) !== null) {
+            var modeCode = cleanText(mm[1]);
+            var modeLabel = cleanText(mm[2]);
             var modeEps = [];
-            for (var k = 0; k < episodes.length; k++) {
-                var ep = episodes[k];
+            for (var i = 0; i < episodes.length; i++) {
+                var ep = episodes[i];
                 var sep = ep.id.indexOf("?") !== -1 ? "&" : "?";
-                var fullId = ep.id + sep + "mode=" + encodeURIComponent(modeVal);
-                modeEps.push({ id: fullId, name: ep.name, slug: fullId });
+                var idWithMode = ep.id + sep + "mode=" + encodeURIComponent(modeCode);
+                modeEps.push({ id: idWithMode, name: ep.name, slug: idWithMode });
             }
-            servers.push({ name: modeName, episodes: modeEps });
+            servers.push({ name: modeLabel, episodes: modeEps });
         }
 
         if (servers.length === 0 && episodes.length > 0) {
@@ -359,11 +347,14 @@ function parseMovieDetail(html) {
 function parseDetailResponse(html) {
     try {
         var src = String(html || "");
-        var directMedia = extractDirectMediaUrl(src, BASE_URL);
-        if (directMedia) {
-            return buildStreamResult(directMedia, BASE_URL + "/", false);
+
+        // 1. Có link stream trực tiếp trong trang
+        var direct = findStreamUrl(src, BASE_URL);
+        if (direct) {
+            return makePlayerPayload(direct, BASE_URL + "/", false);
         }
 
+        // 2. Lấy iframe#movie-iframe
         var iframeMatch =
             src.match(/<iframe[^>]*id="movie-iframe"[^>]*src="([^"]+)"/i) ||
             src.match(/<iframe[^>]*src="([^"]+)"[^>]*id="movie-iframe"/i) ||
@@ -373,10 +364,10 @@ function parseDetailResponse(html) {
             return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
         }
 
-        var embedUrl = resolveUrl(iframeMatch[1].replace(/^\s+|\s+$/g, ""), "https://v15.streamvsmov.com");
-        var isEmbedStep = embedUrl.indexOf("streamvsmov.com") !== -1 || embedUrl.indexOf("embed") !== -1;
+        var embedUrl = absUrl(iframeMatch[1], "https://v15.streamvsmov.com");
+        var isEmbed = embedUrl.indexOf("streamvsmov.com") !== -1 || embedUrl.indexOf("embed") !== -1;
 
-        return buildStreamResult(embedUrl, BASE_URL + "/", isEmbedStep);
+        return makePlayerPayload(embedUrl, BASE_URL + "/", isEmbed);
     } catch (e) {
         return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
     }
@@ -384,7 +375,7 @@ function parseDetailResponse(html) {
 
 function parseEmbedResponse(html, sourceUrl) {
     try {
-        var text = String(html || "").replace(/^\s+|\s+$/g, "");
+        var text = String(html || "").trim();
         var origin = getOrigin(sourceUrl, "https://v15.streamvsmov.com");
         var referer = sourceUrl || (origin + "/");
 
@@ -392,58 +383,64 @@ function parseEmbedResponse(html, sourceUrl) {
             return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
         }
 
-        // 1. Bóc trực tiếp link .m3u8 hoặc .mp4
-        var directUrl = extractDirectMediaUrl(text, origin);
-        if (directUrl) {
-            return buildStreamResult(directUrl, referer, false);
+        // 1. Bóc trực tiếp .m3u8 hoặc .mp4
+        var stream = findStreamUrl(text, origin);
+        if (stream) {
+            return makePlayerPayload(stream, referer, false);
         }
 
-        // 2. Bóc từ JSON nếu có
+        // 2. Tham số mu= trong chuỗi/JWPlayer
+        var muMatch = text.match(/[?&]mu=(https?%3A%2F%2F[^&"'\s]+)/i);
+        if (muMatch && muMatch[1]) {
+            return makePlayerPayload(decodeURIComponent(muMatch[1]), referer, false);
+        }
+
+        // 3. JSON chứa link video
         if (text.charAt(0) === "{" || text.charAt(0) === "[") {
-            var parsed = JSON.parse(text);
-            var item = (typeof parsed.length === "number") ? parsed[0] : parsed;
-            var jsonUrl = pickUrlFromJson(item);
-            if (jsonUrl) {
-                var resolved = resolveUrl(jsonUrl, origin);
-                var isDirect = /\.(m3u8|mp4)(\?|$)/i.test(resolved);
-                return buildStreamResult(resolved, referer, !isDirect);
+            var data = JSON.parse(text);
+            var obj = (typeof data.length === "number") ? data[0] : data;
+            if (obj && typeof obj === "object") {
+                var cand = obj.url || obj.file || obj.link || obj.stream || obj.src || "";
+                if (cand) {
+                    var resolved = absUrl(cand, origin);
+                    var directFlag = /\.(m3u8|mp4)(\?|$)/i.test(resolved);
+                    return makePlayerPayload(resolved, referer, !directFlag);
+                }
             }
         }
 
-        // 3. Không tìm thấy link stream trực tiếp -> trả rỗng để tránh ép phát trang embed gây màn hình đen
         return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
     } catch (e) {
         return JSON.stringify({ url: "", isEmbed: false, subtitles: [] });
     }
 }
 
-
 function parseCategoriesResponse(html) {
     var list = [];
-    var regex = /href="\/(the-loai\/[^"]+)"[^>]*>([^<]+)<\/a>/g;
-    var match;
-    while ((match = regex.exec(String(html || ""))) !== null) {
-        list.push({ slug: match[1], name: decodeHtml(match[2]) });
+    var re = /href="\/(the-loai\/[^"]+)"[^>]*>([^<]+)<\/a>/g;
+    var m;
+    while ((m = re.exec(String(html || ""))) !== null) {
+        list.push({ slug: m[1], name: cleanText(m[2]) });
     }
     return JSON.stringify(list);
 }
 
 function parseCountriesResponse(html) {
     var list = [];
-    var regex = /href="\/(quoc-gia\/[^"]+)"[^>]*>([^<]+)<\/a>/g;
-    var match;
-    while ((match = regex.exec(String(html || ""))) !== null) {
-        list.push({ slug: match[1], name: decodeHtml(match[2]) });
+    var re = /href="\/(quoc-gia\/[^"]+)"[^>]*>([^<]+)<\/a>/g;
+    var m;
+    while ((m = re.exec(String(html || ""))) !== null) {
+        list.push({ slug: m[1], name: cleanText(m[2]) });
     }
     return JSON.stringify(list);
 }
 
 function parseYearsResponse(html) {
     var list = [];
-    var regex = /href="\/(nam\/[^"]+)"[^>]*>([^<]+)<\/a>/g;
-    var match;
-    while ((match = regex.exec(String(html || ""))) !== null) {
-        list.push({ slug: match[1], name: decodeHtml(match[2]) });
+    var re = /href="\/(nam\/[^"]+)"[^>]*>([^<]+)<\/a>/g;
+    var m;
+    while ((m = re.exec(String(html || ""))) !== null) {
+        list.push({ slug: m[1], name: cleanText(m[2]) });
     }
     return JSON.stringify(list);
 }
