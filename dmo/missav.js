@@ -31,7 +31,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "stripchat_global",
         "name": "Stripchat Global (Live Cam)",
-        "version": "1.0.2-test",
+        "version": "1.0.2",
         "baseUrl": BASE_URL,
         "iconUrl": "https://assets.chapturist.com/assets/icons/appicon_stripchat.global.png?v=2609fcdf",
         "isEnabled": true,
