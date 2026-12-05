@@ -1,9 +1,10 @@
 // =============================================================================
-// VAAPP Plugin: MissAV (missav.media)
+// VAAPP Plugin: MissAV (missav.media) — Đầy đủ Video + Nữ Diễn Viên
 // =============================================================================
 
 var BASE_URL = "https://missav.media";
 var LANG_PREFIX = "/vi";
+var SUPPORTED_LANGS_REGEX = /^\/(vi|cn|en|ja|ko|ms|th|de|fr|id|fil|pt)(\/|$)/i;
 
 // =============================================================================
 // NHÓM 1: CẤU HÌNH (Config & Metadata)
@@ -13,9 +14,9 @@ function getManifest() {
     return JSON.stringify({
         "id": "missav_media",
         "name": "MissAV",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "baseUrl": BASE_URL,
-        "iconUrl": "https://missav.media/favicon.ico",
+        "iconUrl": "https://missav.media/img/favicon.ico",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
@@ -28,20 +29,20 @@ function getHomeSections() {
     return JSON.stringify([
         { slug: 'new', title: 'Mới Cập Nhật', type: 'Horizontal', path: '' },
         { slug: 'release', title: 'Phát Hành Mới', type: 'Horizontal', path: '' },
+        { slug: 'actresses', title: 'Nữ Diễn Viên', type: 'Horizontal', path: '' },
+        { slug: 'uncensored-leak', title: 'Uncensored Leak', type: 'Horizontal', path: '' },
         { slug: 'monthly-hot', title: 'Xem Nhiều Tháng', type: 'Horizontal', path: '' },
         { slug: 'weekly-hot', title: 'Xem Nhiều Tuần', type: 'Horizontal', path: '' },
-        { slug: 'today-hot', title: 'Xem Nhiều Hôm Nay', type: 'Horizontal', path: '' },
-        { slug: 'uncensored-leak', title: 'Uncensored Leak', type: 'Horizontal', path: '' },
-        { slug: 'chinese-subtitle', title: 'Phụ Đề Tiếng Trung', type: 'Horizontal', path: '' }
+        { slug: 'today-hot', title: 'Xem Nhiều Hôm Nay', type: 'Horizontal', path: '' }
     ]);
 }
 
 function getPrimaryCategories() {
     return JSON.stringify([
+        { name: 'Nữ Diễn Viên', slug: 'actresses' },
         { name: 'Mới Cập Nhật', slug: 'new' },
         { name: 'Phát Hành Mới', slug: 'release' },
         { name: 'Uncensored Leak', slug: 'uncensored-leak' },
-        { name: 'Phụ Đề Trung', slug: 'chinese-subtitle' },
         { name: 'Xem Nhiều Tuần', slug: 'weekly-hot' },
         { name: 'Xem Nhiều Tháng', slug: 'monthly-hot' }
     ]);
@@ -52,12 +53,18 @@ function getFilterConfig() {
         sort: [
             { name: 'Mới cập nhật', slug: 'published_at' },
             { name: 'Ngày phát hành', slug: 'released_at' },
+            { name: 'Diễn viên: Nhiều video', slug: 'videos' },
+            { name: 'Diễn viên: Mới ra mắt', slug: 'debut' },
             { name: 'Lượt xem hôm nay', slug: 'today_views' },
             { name: 'Lượt xem tuần', slug: 'weekly_views' },
             { name: 'Lượt xem tháng', slug: 'monthly_views' },
             { name: 'Tổng lượt xem', slug: 'views' }
         ],
-        category: []
+        category: [
+            { name: 'Tất cả', slug: '' },
+            { name: 'Nữ diễn viên', slug: 'actresses' },
+            { name: 'Bảng xếp hạng diễn viên', slug: 'actresses/ranking' }
+        ]
     });
 }
 
@@ -71,18 +78,31 @@ function getUrlList(slug, filtersJson) {
         filters = JSON.parse(filtersJson || "{}");
     } catch (e) {}
 
-    var page = filters.page || 1;
+    var page = parseInt(filters.page, 10) || 1;
     var sort = filters.sort || "";
     var targetSlug = filters.category || slug || "new";
+    targetSlug = String(targetSlug).replace(/^\/+/, "").replace(SUPPORTED_LANGS_REGEX, "/").replace(/^\/+/, "");
 
-    var url = BASE_URL + LANG_PREFIX + "/" + targetSlug.replace(/^\/+/, "");
+    var url = BASE_URL + LANG_PREFIX + "/" + targetSlug;
     var params = [];
+
     if (sort) {
         params.push("sort=" + encodeURIComponent(sort));
     }
+
+    // Hỗ trợ thêm các bộ lọc diễn viên nếu App truyền vào filtersJson
+    var actressFilterKeys = ["height", "cup", "age", "debut"];
+    for (var i = 0; i < actressFilterKeys.length; i++) {
+        var k = actressFilterKeys[i];
+        if (filters[k]) {
+            params.push(k + "=" + encodeURIComponent(filters[k]));
+        }
+    }
+
     if (page > 1) {
         params.push("page=" + page);
     }
+
     if (params.length > 0) {
         url += "?" + params.join("&");
     }
@@ -95,8 +115,8 @@ function getUrlSearch(keyword, filtersJson) {
         filters = JSON.parse(filtersJson || "{}");
     } catch (e) {}
 
-    var page = filters.page || 1;
-    var url = BASE_URL + LANG_PREFIX + "/search/" + encodeURIComponent(keyword.trim());
+    var page = parseInt(filters.page, 10) || 1;
+    var url = BASE_URL + LANG_PREFIX + "/search/" + encodeURIComponent(String(keyword || "").trim());
     if (page > 1) {
         url += "?page=" + page;
     }
@@ -108,13 +128,21 @@ function getUrlDetail(slug) {
     if (slug.indexOf("http://") === 0 || slug.indexOf("https://") === 0) {
         return slug;
     }
-    var clean = slug.replace(/^\/+/, "").replace(/^vi\//, "");
+    var clean = String(slug).replace(/^\/+/, "").replace(SUPPORTED_LANGS_REGEX, "/").replace(/^\/+/, "");
     return BASE_URL + LANG_PREFIX + "/" + clean;
 }
 
-function getUrlCategories() { return ""; }
-function getUrlCountries() { return ""; }
-function getUrlYears() { return ""; }
+function getUrlCategories() {
+    return BASE_URL + LANG_PREFIX + "/actresses";
+}
+
+function getUrlCountries() {
+    return BASE_URL + LANG_PREFIX + "/makers";
+}
+
+function getUrlYears() {
+    return BASE_URL + LANG_PREFIX + "/actresses/ranking";
+}
 
 // =============================================================================
 // HÀM HỖ TRỢ NỘI BỘ (Helpers)
@@ -146,14 +174,101 @@ function extractSlugFromUrl(href) {
     if (!href) return "";
     var clean = href.split("?")[0].split("#")[0];
     clean = clean.replace(/^https?:\/\/[^\/]+/, "");
-    clean = clean.replace(/^\/(vi|en|ja|ko|zh|cn|tw)\//, "");
+    clean = clean.replace(SUPPORTED_LANGS_REGEX, "/");
     clean = clean.replace(/^\/+|\/+$/g, "");
     return clean;
 }
 
+function safeDecodeURIComponent(str) {
+    try {
+        return decodeURIComponent(str);
+    } catch (e) {
+        return str;
+    }
+}
+
+function extractPagination(html, itemCount) {
+    var currentPage = 1;
+    var totalPages = 1;
+
+    var curInputMatch = html.match(/<input[^>]*name="page"[^>]*value="(\d+)"/i);
+    var curAriaMatch = html.match(/aria-current="page"[^>]*>\s*(?:<[^>]+>\s*)*(\d+)/i);
+    if (curAriaMatch) {
+        currentPage = parseInt(curAriaMatch[1], 10) || 1;
+    } else if (curInputMatch) {
+        currentPage = parseInt(curInputMatch[1], 10) || 1;
+    }
+
+    var totalSlashMatch = html.match(/\/\s*(\d+)\s*<\/span>/i);
+    var pageNums = [];
+    if (totalSlashMatch) {
+        pageNums.push(parseInt(totalSlashMatch[1], 10));
+    }
+
+    var pageRegex = /[?&]page=(\d+)/g;
+    var pNumMatch;
+    while ((pNumMatch = pageRegex.exec(html)) !== null) {
+        pageNums.push(parseInt(pNumMatch[1], 10));
+    }
+
+    if (pageNums.length > 0) {
+        totalPages = Math.max.apply(null, pageNums);
+        if (currentPage > totalPages) totalPages = currentPage;
+    } else if (itemCount > 0) {
+        totalPages = currentPage + 1;
+    }
+
+    return {
+        currentPage: currentPage,
+        totalPages: totalPages
+    };
+}
+
+/**
+ * Parse danh sách nữ diễn viên từ HTML trang /vi/actresses
+ */
+function parseActressList(html) {
+    var items = [];
+    var seen = {};
+
+    // Khớp từng <li> chứa link tới /actresses/<slug>
+    var liRegex = /<li[^>]*>([\s\S]*?href="[^"]*\/actresses\/([^"?#\/]+)[^"]*"[\s\S]*?)<\/li>/gi;
+    var match;
+
+    while ((match = liRegex.exec(html)) !== null) {
+        var liHtml = match[1];
+        var rawActressSlug = match[2];
+        if (!rawActressSlug || rawActressSlug.toLowerCase() === "ranking") continue;
+
+        var id = "actresses/" + rawActressSlug;
+        if (seen[id]) continue;
+
+        var imgMatch = liHtml.match(/<img[^>]*(?:data-src|src)="([^"]+)"/i);
+        var posterUrl = imgMatch ? decodeHtmlEntities(imgMatch[1]) : "";
+
+        var h4Match = liHtml.match(/<h4[^>]*>([\s\S]*?)<\/h4>/i);
+        var altMatch = liHtml.match(/<img[^>]*alt="([^"]*)"/i);
+        var name = h4Match ? stripTags(h4Match[1]) : (altMatch ? decodeHtmlEntities(altMatch[1]).trim() : safeDecodeURIComponent(rawActressSlug));
+
+        var debutMatch = liHtml.match(/(Ra mắt:\s*[^<\n]+)/i);
+        var debutInfo = debutMatch ? stripTags(debutMatch[1]) : "";
+
+        seen[id] = true;
+        items.push({
+            id: id,
+            title: name,
+            posterUrl: posterUrl,
+            description: debutInfo,
+            year: debutInfo,
+            quality: "Actress"
+        });
+    }
+
+    return items;
+}
+
 /**
  * Giải mã chuỗi JS đóng gói dạng eval(function(p,a,c,k,e,d)...)
- * MissAV thường nhúng link playlist .m3u8 hoặc UUID luồng phát trong đoạn script này.
  */
 function unpackPacker(packedCode) {
     try {
@@ -190,7 +305,6 @@ function unpackPacker(packedCode) {
 function extractStreamFromHtml(html) {
     if (!html) return { url: "", mimeType: "" };
 
-    // 1. Tìm trực tiếp URL .m3u8
     var directM3u8 = html.match(/https?:\/\/[^"'\s\\]+\.m3u8(?:\?[^"'\s\\]*)?/i);
     if (directM3u8) {
         return {
@@ -199,7 +313,6 @@ function extractStreamFromHtml(html) {
         };
     }
 
-    // 2. Giải mã các block eval(function(p,a,c,k,e,d)...) để lấy source HLS hoặc UUID
     var packerRegex = /eval\(function\(p,a,c,k,e,[rd]\)\{[\s\S]*?\.split\('\|'\)[^)]*\)\)/g;
     var pMatch;
     while ((pMatch = packerRegex.exec(html)) !== null) {
@@ -231,7 +344,6 @@ function extractStreamFromHtml(html) {
         }
     }
 
-    // 3. Fallback tìm URL surrit.com/<uuid>/playlist.m3u8 trong HTML thô
     var rawUuid = html.match(/surrit\.com\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/playlist\.m3u8/i);
     if (rawUuid) {
         return {
@@ -249,10 +361,19 @@ function extractStreamFromHtml(html) {
 
 function parseListResponse(html) {
     try {
+        // Nếu HTML là trang danh sách nữ diễn viên (/actresses)
+        if (/\/actresses\/[^"'\s<>]+/i.test(html) && !/class="[^"]*thumbnail[^"]*"/i.test(html)) {
+            var actressItems = parseActressList(html);
+            return JSON.stringify({
+                items: actressItems,
+                pagination: extractPagination(html, actressItems.length)
+            });
+        }
+
+        // Mặc định parse danh sách video (dùng cho trang chủ, mục video, tìm kiếm, và trang video của từng diễn viên)
         var items = [];
         var seen = {};
 
-        // Parse cấu trúc card thumbnail + tiêu đề của MissAV
         var blockRegex = /<div[^>]*class="[^"]*thumbnail[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<div[^>]*class="[^"]*my-2[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
         var match;
 
@@ -287,14 +408,14 @@ function parseListResponse(html) {
             });
         }
 
-        // Fallback quét các thẻ <a> chứa <img> poster nếu layout HTML thay đổi
         if (items.length === 0) {
-            var fallbackRegex = /<a[^>]*href="(https?:\/\/missav\.media\/(?:vi\/)?([a-z0-9-]+)|\/(?:vi\/)?([a-z0-9-]+))"[^>]*>\s*<img[^>]*(?:data-src|src)="([^"]+)"[^>]*alt="([^"]*)"/gi;
+            var fallbackRegex = /<a[^>]*href="(https?:\/\/missav\.media\/(?:[a-z]{2,3}\/)?([a-z0-9-]+)|\/(?:[a-z]{2,3}\/)?([a-z0-9-]+))"[^>]*>\s*<img[^>]*(?:data-src|src)="([^"]+)"[^>]*alt="([^"]*)"/gi;
             var fMatch;
             var ignoreSlugs = {
                 "new": 1, "release": 1, "monthly-hot": 1, "weekly-hot": 1,
                 "today-hot": 1, "uncensored-leak": 1, "chinese-subtitle": 1,
-                "genres": 1, "makers": 1, "actresses": 1, "search": 1, "login": 1
+                "english-subtitle": 1, "actresses": 1, "genres": 1,
+                "makers": 1, "search": 1, "login": 1, "vip": 1, "history": 1
             };
             while ((fMatch = fallbackRegex.exec(html)) !== null) {
                 var fSlug = fMatch[2] || fMatch[3] || "";
@@ -309,35 +430,9 @@ function parseListResponse(html) {
             }
         }
 
-        // Phân trang
-        var currentPage = 1;
-        var totalPages = 1;
-
-        var curPageMatch = html.match(/aria-current="page"[^>]*>\s*<span[^>]*>(\d+)<\/span>/i) ||
-                             html.match(/<span[^>]*class="[^"]*bg-nord[^"]*"[^>]*>(\d+)<\/span>/i);
-        if (curPageMatch) {
-            currentPage = parseInt(curPageMatch[1], 10) || 1;
-        }
-
-        var pageNums = [];
-        var pageRegex = /[?&]page=(\d+)/g;
-        var pNumMatch;
-        while ((pNumMatch = pageRegex.exec(html)) !== null) {
-            pageNums.push(parseInt(pNumMatch[1], 10));
-        }
-        if (pageNums.length > 0) {
-            totalPages = Math.max.apply(null, pageNums);
-            if (currentPage > totalPages) totalPages = currentPage;
-        } else if (items.length > 0) {
-            totalPages = currentPage + 1;
-        }
-
         return JSON.stringify({
             items: items,
-            pagination: {
-                currentPage: currentPage,
-                totalPages: totalPages
-            }
+            pagination: extractPagination(html, items.length)
         });
     } catch (e) {
         return JSON.stringify({
@@ -392,7 +487,6 @@ function parseMovieDetail(html) {
         var makerMatch = html.match(/href="[^"]*\/makers\/[^"]*"[^>]*>([^<]+)<\/a>/i);
         var director = makerMatch ? stripTags(makerMatch[1]) : "";
 
-        // Nếu bóc tách được luôn link .m3u8 từ trang chi tiết thì gán thẳng vào episode.id để phát ngay
         var streamInfo = extractStreamFromHtml(html);
         var episodeId = streamInfo.url ? streamInfo.url : slug;
 
@@ -495,6 +589,19 @@ function parseEmbedResponse(html, sourceUrl) {
     return JSON.stringify({ url: "", isEmbed: false });
 }
 
-function parseCategoriesResponse(html) { return "[]"; }
+function parseCategoriesResponse(html) {
+    try {
+        var items = parseActressList(html);
+        return JSON.stringify(items.map(function(actress) {
+            return {
+                name: actress.title,
+                slug: actress.id
+            };
+        }));
+    } catch (e) {
+        return "[]";
+    }
+}
+
 function parseCountriesResponse(html) { return "[]"; }
 function parseYearsResponse(html) { return "[]"; }
