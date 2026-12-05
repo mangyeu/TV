@@ -28,7 +28,7 @@
     {
         "id": "vi_stripchat_global",
         "name": "Stripchat Global (VI)",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "baseUrl": "https://vi.stripchat.global",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/missav.js",
         "iconUrl": "https://assets.chapturist.com/assets/icons/appicon_stripchat.global.png?v=2609fcdf"
