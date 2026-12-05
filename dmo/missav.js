@@ -1,9 +1,27 @@
 // =============================================================================
-// VAAPP Plugin: Stripchat Global (vi.stripchat.global)
+// VAAPP Plugin: Stripchat Global (vi.stripchat.global) - Test Build
 // =============================================================================
 
 var BASE_URL = "https://vi.stripchat.global";
 var API_BASE = "https://vi.stripchat.global/api/front";
+
+// Nếu ứng dụng của bạn có cơ chế inject hoặc lưu cookie phiên/chống bot,
+// có thể gán chuỗi "k1=v1; k2=v2" vào biến này khi test.
+var SESSION_COOKIE = "";
+
+function getDefaultHeaders() {
+    var headers = {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+        "Referer": BASE_URL + "/",
+        "Origin": BASE_URL,
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7"
+    };
+    if (SESSION_COOKIE) {
+        headers["Cookie"] = SESSION_COOKIE;
+    }
+    return headers;
+}
 
 // =============================================================================
 // NHÓM 1: CẤU HÌNH (Config & Metadata)
@@ -13,7 +31,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "stripchat_global",
         "name": "Stripchat Global (Live Cam)",
-        "version": "1.0.1",
+        "version": "1.0.2-test",
         "baseUrl": BASE_URL,
         "iconUrl": "https://assets.chapturist.com/assets/icons/appicon_stripchat.global.png?v=2609fcdf",
         "isEnabled": true,
@@ -26,11 +44,9 @@ function getManifest() {
 
 function getHomeSections() {
     return JSON.stringify([
-        // Các hàng trượt ngang ở trên cùng
         { slug: 'girls/vietnamese', title: 'Người Mẫu Việt Nam', type: 'Horizontal', path: '' },
         { slug: 'girls/asian', title: 'Châu Á Hot', type: 'Horizontal', path: '' },
         { slug: 'couples', title: 'Cặp Đôi Live', type: 'Horizontal', path: '' },
-        // Đặt 'Grid' ở cuối cùng để hiển thị dạng lưới nhiều cột và tự động tải thêm trang khi cuộn xuống
         { slug: 'girls', title: 'Nữ Đang Live', type: 'Grid', path: '' }
     ]);
 }
@@ -68,17 +84,19 @@ function getFilterConfig() {
 }
 
 // =============================================================================
-// NHÓM 2: SINH URL (App gọi hàm → nhận URL → tự fetch HTTP)
+// NHÓM 2: SINH URL
 // =============================================================================
 
 function getUrlList(slug, filtersJson) {
     var filters = JSON.parse(filtersJson || "{}");
     var page = parseInt(filters.page || 1, 10);
+    if (isNaN(page) || page < 1) page = 1;
+
     var limit = 40;
     var offset = (page - 1) * limit;
     var sortBy = filters.sort || "stripRanking";
 
-    var parts = (slug || "girls").split("/");
+    var parts = String(slug || "girls").split("/");
     var primaryTag = parts[0] || "girls";
     var subTagSlug = parts[1] || "";
 
@@ -118,6 +136,8 @@ function getUrlList(slug, filtersJson) {
 
 function getUrlSearch(keyword, filtersJson) {
     var page = parseInt(JSON.parse(filtersJson || "{}").page || 1, 10);
+    if (isNaN(page) || page < 1) page = 1;
+
     var limit = 40;
     var offset = (page - 1) * limit;
 
@@ -128,7 +148,8 @@ function getUrlSearch(keyword, filtersJson) {
 }
 
 function getUrlDetail(slug) {
-    return API_BASE + "/v2/models/username/" + encodeURIComponent(slug) + "/cam";
+    var cleanSlug = String(slug || "").trim();
+    return API_BASE + "/models/username/" + encodeURIComponent(cleanSlug) + "?uniq=" + Date.now();
 }
 
 function getUrlCategories() { return ""; }
@@ -136,8 +157,15 @@ function getUrlCountries() { return ""; }
 function getUrlYears() { return ""; }
 
 // =============================================================================
-// NHÓM 3: PARSER (Parse JSON trả về từ API Stripchat)
+// NHÓM 3: PARSER
 // =============================================================================
+
+function normalizeUrl(url) {
+    if (!url) return "";
+    var s = String(url).trim();
+    if (s.indexOf("//") === 0) return "https:" + s;
+    return s;
+}
 
 function parseListResponse(responseStr) {
     try {
@@ -146,7 +174,6 @@ function parseListResponse(responseStr) {
         var totalCount = data.filteredCount || data.totalCount || 2000;
         var limit = 40;
 
-        // Tính chính xác số trang hiện tại dựa trên offset trả về từ API
         var offset = typeof data.offset === "number" ? data.offset : 0;
         var currentPage = Math.floor(offset / limit) + 1;
         var totalPages = Math.max(1, Math.ceil(totalCount / limit));
@@ -157,10 +184,9 @@ function parseListResponse(responseStr) {
             var viewers = m.viewersCount ? ("👁 " + m.viewersCount) : "LIVE";
             var isHd = m.isHd ? "HD" : "SD";
 
-            var poster = m.previewUrlThumbBig || m.snapshotUrl || m.popularSnapshotUrl || m.avatarUrl || "";
-            if (poster && poster.indexOf("//") === 0) {
-                poster = "https:" + poster;
-            }
+            var poster = normalizeUrl(
+                m.previewUrlThumbBig || m.snapshotUrl || m.popularSnapshotUrl || m.avatarUrl || ""
+            );
 
             return {
                 id: username,
@@ -168,7 +194,7 @@ function parseListResponse(responseStr) {
                 posterUrl: poster,
                 backdropUrl: poster,
                 quality: isHd,
-                status: status === "public" ? "Public Live" : status.toUpperCase(),
+                status: status === "public" ? "Public Live" : String(status).toUpperCase(),
                 description: m.topic || ""
             };
         });
@@ -195,49 +221,44 @@ function parseSearchResponse(responseStr) {
 function parseMovieDetail(responseStr) {
     try {
         var data = JSON.parse(responseStr);
-        var user = data.user && data.user.user ? data.user.user : {};
-        var cam = data.cam || {};
+        var model = data.model || (data.user && data.user.user) || data.user || data || {};
+        var cam = data.cam || model.cam || {};
 
-        var username = user.username || "unknown";
-        var streamName = cam.streamName || "";
-        var status = user.status || "offline";
-        var topic = cam.topic || user.description || "Phòng Live trực tiếp trên Stripchat Global";
+        var username = model.username || cam.username || "unknown";
+        var streamName = cam.streamName || model.streamName || "";
+        var status = cam.status || model.status || "offline";
+        var topic = cam.topic || model.topic || model.description || "Phòng Live trực tiếp";
+        var hlsHost = cam.hlsStreamHost || model.hlsStreamHost || "doppiocdn.media";
 
-        var hlsHost = (cam.hlsStreamHost) ? cam.hlsStreamHost : "doppiocdn.media";
-        var fallbackHost = "doppiocdn.com";
-
-        var poster = user.previewUrl || user.avatarUrl || "";
-        if (poster && poster.indexOf("//") === 0) {
-            poster = "https:" + poster;
-        }
+        var poster = normalizeUrl(
+            model.previewUrlThumbBig || model.previewUrl || model.snapshotUrl || model.avatarUrl || ""
+        );
 
         var episodes = [];
-
-        if (streamName && (status === "public" || status === "groupShow" || status === "p2p")) {
-            var mainStreamUrl = "https://edge-hls." + hlsHost + "/hls/" + streamName + "/master/" + streamName + "_auto.m3u8";
-            var backupStreamUrl = "https://edge-hls." + fallbackHost + "/hls/" + streamName + "/master/" + streamName + "_auto.m3u8";
+        if (streamName) {
+            var mainUrl = "https://edge-hls." + hlsHost + "/hls/" + streamName + "/master/" + streamName + "_auto.m3u8";
+            var backupUrl = "https://edge-hls.doppiocdn.com/hls/" + streamName + "/master/" + streamName + "_auto.m3u8";
 
             episodes.push({
-                id: mainStreamUrl,
+                id: mainUrl,
                 name: "Live Auto (CDN Chính)",
                 slug: "live-main"
             });
-
             episodes.push({
-                id: backupStreamUrl,
+                id: backupUrl,
                 name: "Live Dự Phòng (CDN 2)",
                 slug: "live-backup"
             });
         } else {
             episodes.push({
                 id: "",
-                name: "Phòng đang " + status.toUpperCase() + " (Không khả dụng)",
+                name: "Phòng đang " + String(status).toUpperCase() + " hoặc thiếu streamName",
                 slug: "offline"
             });
         }
 
-        var tags = (user.tags || []).slice(0, 5).join(", ");
-        var country = user.country ? user.country.toUpperCase() : "Global";
+        var tags = Array.isArray(model.tags) ? model.tags.slice(0, 5).join(", ") : "";
+        var country = model.country ? String(model.country).toUpperCase() : "Global";
 
         return JSON.stringify({
             id: username,
@@ -254,7 +275,7 @@ function parseMovieDetail(responseStr) {
             quality: cam.isHd ? "HD 1080p" : "SD",
             year: 2026,
             rating: 9.0,
-            status: status === "public" ? "Đang Phát Trực Tiếp" : status,
+            status: status === "public" ? "Đang Phát Trực Tiếp" : String(status),
             duration: "LIVE",
             casts: username,
             director: country,
@@ -263,25 +284,21 @@ function parseMovieDetail(responseStr) {
     } catch (e) {
         return JSON.stringify({
             id: "error",
-            title: "Không thể tải thông tin phòng Live",
+            title: "Lỗi phân tích dữ liệu phòng Live",
             posterUrl: "",
-            description: "Lỗi phân tích dữ liệu: " + e.message,
+            description: e.message,
             servers: []
         });
     }
 }
 
 function parseDetailResponse(htmlOrUrl) {
-    var streamUrl = htmlOrUrl || "";
+    var streamUrl = String(htmlOrUrl || "").trim();
 
     if (streamUrl.indexOf("http") === 0 && streamUrl.indexOf(".m3u8") !== -1) {
         return JSON.stringify({
             url: streamUrl,
-            headers: {
-                "Referer": BASE_URL + "/",
-                "Origin": BASE_URL,
-                "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-            },
+            headers: getDefaultHeaders(),
             subtitles: [],
             isEmbed: false,
             mimeType: "application/x-mpegURL"
@@ -289,18 +306,16 @@ function parseDetailResponse(htmlOrUrl) {
     }
 
     try {
-        var data = JSON.parse(htmlOrUrl);
-        var cam = data.cam || {};
-        var streamName = cam.streamName || "";
-        var hlsHost = cam.hlsStreamHost || "doppiocdn.media";
+        var data = JSON.parse(streamUrl);
+        var model = data.model || (data.user && data.user.user) || data.user || data || {};
+        var cam = data.cam || model.cam || {};
+        var streamName = cam.streamName || model.streamName || "";
+        var hlsHost = cam.hlsStreamHost || model.hlsStreamHost || "doppiocdn.media";
 
         if (streamName) {
             return JSON.stringify({
                 url: "https://edge-hls." + hlsHost + "/hls/" + streamName + "/master/" + streamName + "_auto.m3u8",
-                headers: {
-                    "Referer": BASE_URL + "/",
-                    "Origin": BASE_URL
-                },
+                headers: getDefaultHeaders(),
                 subtitles: [],
                 isEmbed: false,
                 mimeType: "application/x-mpegURL"
