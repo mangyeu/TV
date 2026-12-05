@@ -1,10 +1,19 @@
 // =============================================================================
-// VAAPP Plugin: Stripchat Global - Stream Resolver
-// Chuẩn hóa theo plugin_template.js cho https://vi.stripchat.global/
+// VAAPP Plugin: Stripchat Global (Fix lỗi 400 & 418)
+// Chuẩn hóa theo plugin_template.js
 // =============================================================================
 
 var BASE_URL = "https://vi.stripchat.global";
-var API_BASE = "https://vi.stripchat.global/api/front";
+var API_BASE = "https://stripchat.com/api/front";
+
+function generateUniq() {
+    var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+    var res = "";
+    for (var i = 0; i < 16; i++) {
+        res += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return res;
+}
 
 // =============================================================================
 // NHÓM 1: CẤU HÌNH (Config & Metadata)
@@ -13,15 +22,22 @@ var API_BASE = "https://vi.stripchat.global/api/front";
 function getManifest() {
     return JSON.stringify({
         "id": "vi_stripchat_global",
-        "name": "Stripchat Global (VI)",
-        "version": "1.0.0",
+        "name": "Stripchat Global (VN)",
+        "version": "1.0.1",
         "baseUrl": BASE_URL,
         "iconUrl": "https://assets.chapturist.com/assets/icons/appicon_stripchat.global.png?v=2609fcdf",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
         "layoutType": "HORIZONTAL",
-        "playerType": "exoplayer"
+        "playerType": "exoplayer",
+        "headers": {
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+            "Accept": "application/json, text/plain, */*",
+            "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7",
+            "Referer": BASE_URL + "/",
+            "Origin": BASE_URL
+        }
     });
 }
 
@@ -66,7 +82,11 @@ function getUrlList(slug, filtersJson) {
     var offset = (page - 1) * limit;
     var tag = slug || "girls";
 
-    return API_BASE + "/models?limit=" + limit + "&offset=" + offset + "&primaryTag=" + encodeURIComponent(tag);
+    // Bổ sung tham số uniq & parentTag để tránh lỗi 400 Bad Request
+    return API_BASE + "/models?limit=" + limit
+        + "&offset=" + offset
+        + "&primaryTag=" + encodeURIComponent(tag)
+        + "&uniq=" + generateUniq();
 }
 
 function getUrlSearch(keyword, filtersJson) {
@@ -75,7 +95,11 @@ function getUrlSearch(keyword, filtersJson) {
     var limit = 36;
     var offset = (page - 1) * limit;
 
-    return API_BASE + "/models?limit=" + limit + "&offset=" + offset + "&query=" + encodeURIComponent(keyword);
+    return API_BASE + "/models?limit=" + limit
+        + "&offset=" + offset
+        + "&query=" + encodeURIComponent(keyword)
+        + "&primaryTag=girls"
+        + "&uniq=" + generateUniq();
 }
 
 function getUrlDetail(slug) {
@@ -84,7 +108,8 @@ function getUrlDetail(slug) {
         var parts = cleanSlug.split("?")[0].replace(/\/+$/, "").split("/");
         cleanSlug = parts[parts.length - 1];
     }
-    return API_BASE + "/v2/models/username/" + encodeURIComponent(cleanSlug) + "/cam";
+    // Truy cập trang HTML phòng phát trước để nhận cookie/session hợp lệ, tránh lỗi 418
+    return BASE_URL + "/" + encodeURIComponent(cleanSlug);
 }
 
 function getUrlCategories() { return ""; }
@@ -134,65 +159,21 @@ function parseSearchResponse(html) {
     return parseListResponse(html);
 }
 
-/**
- * Hỗ trợ cả 2 đầu vào cho trang chi tiết:
- * 1) HTML shell của trang kênh (như <!doctype html>...<title>Bigassbee9x...</title>...)
- * 2) JSON từ API /api/front/v2/models/username/{slug}/cam
- */
 function parseMovieDetail(html) {
     var trimmed = (html || "").trim();
 
-    // Trường hợp đầu vào là JSON từ API /cam
-    if (trimmed.indexOf("{") === 0) {
-        try {
-            var data = JSON.parse(trimmed);
-            var user = (data.user && data.user.user) ? data.user.user : {};
-            var cam = data.cam || {};
-            var username = user.username || "Bigassbee9x";
-            var isLive = !!(cam.isCamAvailable && cam.status === "public" && cam.streamName);
-
-            var servers = [];
-            if (isLive) {
-                servers.push({
-                    name: "Stripchat Global HLS",
-                    episodes: [
-                        { id: username, name: "Trực tiếp (Live)", slug: username }
-                    ]
-                });
-            }
-
-            return JSON.stringify({
-                id: username,
-                title: username,
-                posterUrl: user.avatarUrl || "",
-                backdropUrl: cam.snapshotUrl || user.avatarUrl || "",
-                description: user.description || cam.topic || "Phát trực tiếp trên Stripchat Global",
-                servers: servers,
-                quality: "HD",
-                year: 2026,
-                rating: 9.0,
-                status: isLive ? "Đang trực tiếp" : "Offline (" + (cam.status || "offline") + ")",
-                duration: "LIVE",
-                casts: username,
-                director: "",
-                category: (user.tags && user.tags.length > 0) ? user.tags.slice(0, 3).join(", ") : "Live"
-            });
-        } catch (e) {}
-    }
-
-    // Trường hợp đầu vào là HTML trang kênh
     var titleMatch = trimmed.match(/<title>([^<]+)<\/title>/i);
     var ogTitleMatch = trimmed.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i);
     var descMatch = trimmed.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i);
     var iconMatch = trimmed.match(/APP_ICON_URL\s*=\s*["']([^"']+)["']/i);
 
-    var rawTitle = (ogTitleMatch && ogTitleMatch[1]) || (titleMatch && titleMatch[1]) || "Bigassbee9x";
-    var usernameFromTitle = rawTitle.replace(/\s*Chương trình Webcam.*$/i, "").trim() || "Bigassbee9x";
+    var rawTitle = (ogTitleMatch && ogTitleMatch[1]) || (titleMatch && titleMatch[1]) || "Live Cam";
+    var username = rawTitle.replace(/\s*Chương trình Webcam.*$/i, "").trim();
     var description = (descMatch && descMatch[1]) ? descMatch[1].trim() : "";
     var iconUrl = (iconMatch && iconMatch[1]) ? iconMatch[1].trim() : "";
 
     return JSON.stringify({
-        id: usernameFromTitle,
+        id: username,
         title: rawTitle.trim(),
         posterUrl: iconUrl,
         backdropUrl: iconUrl,
@@ -202,9 +183,9 @@ function parseMovieDetail(html) {
                 name: "Stripchat Global HLS",
                 episodes: [
                     {
-                        id: usernameFromTitle,
+                        id: username,
                         name: "Xem Trực Tiếp (Live)",
-                        slug: usernameFromTitle
+                        slug: username
                     }
                 ]
             }
@@ -212,28 +193,71 @@ function parseMovieDetail(html) {
         quality: "HD",
         year: 2026,
         rating: 9.0,
-        status: "Đang kiểm tra luồng",
+        status: "LIVE",
         duration: "LIVE",
-        casts: usernameFromTitle,
+        casts: username,
         director: "",
         category: "Webcam"
     });
 }
 
 /**
- * Nhận JSON từ endpoint getUrlDetail(episode.id) -> dựng URL .m3u8 cho ExoPlayer
+ * Bước 1 lấy stream: Nhận HTML trang kênh -> chuyển hướng sang API /cam kèm isEmbed: true
+ * để App tự fetch API với cookie phiên vừa nhận từ trang HTML (vượt lỗi 418).
  */
 function parseDetailResponse(html) {
+    var trimmed = (html || "").trim();
+
+    // Nếu App đã trả thẳng JSON API
+    if (trimmed.indexOf("{") === 0) {
+        return buildStreamFromCamJson(trimmed);
+    }
+
+    // Trích xuất username từ HTML trang kênh
+    var ogTitleMatch = trimmed.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i);
+    var titleMatch = trimmed.match(/<title>([^<]+)<\/title>/i);
+    var rawTitle = (ogTitleMatch && ogTitleMatch[1]) || (titleMatch && titleMatch[1]) || "";
+    var username = rawTitle.replace(/\s*Chương trình Webcam.*$/i, "").trim();
+
+    if (!username) {
+        return JSON.stringify({ url: "", headers: {}, subtitles: [] });
+    }
+
+    var camApiUrl = API_BASE + "/v2/models/username/" + encodeURIComponent(username) + "/cam?uniq=" + generateUniq();
+
+    return JSON.stringify({
+        url: camApiUrl,
+        isEmbed: true, // Báo App fetch tiếp URL API này rồi gọi parseEmbedResponse()
+        headers: {
+            "Referer": BASE_URL + "/" + encodeURIComponent(username),
+            "Origin": BASE_URL,
+            "Accept": "application/json, text/plain, */*",
+            "X-Requested-With": "XMLHttpRequest"
+        },
+        subtitles: []
+    });
+}
+
+/**
+ * Bước 2 lấy stream: Nhận JSON từ API /cam -> dựng URL .m3u8 cho ExoPlayer
+ */
+function parseEmbedResponse(html, sourceUrl) {
+    var result = JSON.parse(buildStreamFromCamJson(html));
+    return JSON.stringify({
+        url: result.url || "",
+        isEmbed: false,
+        mimeType: "application/x-mpegURL",
+        headers: result.headers || {}
+    });
+}
+
+function buildStreamFromCamJson(jsonStr) {
     try {
-        var data = JSON.parse(html);
+        var data = JSON.parse(jsonStr);
         var cam = data.cam || {};
 
         if (!cam.isCamAvailable || !cam.streamName) {
-            return JSON.stringify({
-                url: "",
-                headers: {},
-                subtitles: []
-            });
+            return JSON.stringify({ url: "", headers: {}, subtitles: [] });
         }
 
         var streamName = cam.streamName;
@@ -249,23 +273,15 @@ function parseDetailResponse(html) {
             headers: {
                 "Referer": BASE_URL + "/",
                 "Origin": BASE_URL,
-                "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
             },
             subtitles: [],
             isEmbed: false,
             mimeType: "application/x-mpegURL"
         });
     } catch (e) {
-        return JSON.stringify({
-            url: "",
-            headers: {},
-            subtitles: []
-        });
+        return JSON.stringify({ url: "", headers: {}, subtitles: [] });
     }
-}
-
-function parseEmbedResponse(html, sourceUrl) {
-    return JSON.stringify({ url: "", isEmbed: false });
 }
 
 function parseCategoriesResponse(html) { return "[]"; }
