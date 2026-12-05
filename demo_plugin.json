@@ -25,10 +25,9 @@
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/javdock.js",
         "iconUrl": "https://vlxxai.com/phimhay.png"
     },
-    {
-        "id": "stripchat_global",
+    {"id": "stripchat_global",
         "name": "Stripchat Global (Live Cam)",
-        "version": "1.0.2",
+        "version": "1.0.2-test",
         "baseUrl": "https://vi.stripchat.global",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/missav.js",
         "iconUrl": "https://assets.chapturist.com/assets/icons/appicon_stripchat.global.png?v=2609fcdf"
