@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin: MissAV (missav.media) — Đầy đủ Video + Nữ Diễn Viên
+// VAAPP Plugin: MissAV (missav.media) — Grid Mới Cập Nhật Ở Dưới Cùng
 // =============================================================================
 
 var BASE_URL = "https://missav.media";
@@ -27,20 +27,21 @@ function getManifest() {
 
 function getHomeSections() {
     return JSON.stringify([
-        { slug: 'new', title: 'Mới Cập Nhật', type: 'Horizontal', path: '' },
         { slug: 'release', title: 'Phát Hành Mới', type: 'Horizontal', path: '' },
         { slug: 'actresses', title: 'Nữ Diễn Viên', type: 'Horizontal', path: '' },
         { slug: 'uncensored-leak', title: 'Uncensored Leak', type: 'Horizontal', path: '' },
         { slug: 'monthly-hot', title: 'Xem Nhiều Tháng', type: 'Horizontal', path: '' },
         { slug: 'weekly-hot', title: 'Xem Nhiều Tuần', type: 'Horizontal', path: '' },
-        { slug: 'today-hot', title: 'Xem Nhiều Hôm Nay', type: 'Horizontal', path: '' }
+        { slug: 'today-hot', title: 'Xem Nhiều Hôm Nay', type: 'Horizontal', path: '' },
+        // Đặt ở dưới cùng & dùng type: 'Grid' để hiện lưới đầy đủ kèm phân trang tất cả các trang
+        { slug: 'new', title: 'Mới Cập Nhật', type: 'Grid', path: '' }
     ]);
 }
 
 function getPrimaryCategories() {
     return JSON.stringify([
-        { name: 'Nữ Diễn Viên', slug: 'actresses' },
         { name: 'Mới Cập Nhật', slug: 'new' },
+        { name: 'Nữ Diễn Viên', slug: 'actresses' },
         { name: 'Phát Hành Mới', slug: 'release' },
         { name: 'Uncensored Leak', slug: 'uncensored-leak' },
         { name: 'Xem Nhiều Tuần', slug: 'weekly-hot' },
@@ -61,7 +62,7 @@ function getFilterConfig() {
             { name: 'Tổng lượt xem', slug: 'views' }
         ],
         category: [
-            { name: 'Tất cả', slug: '' },
+            { name: 'Mới cập nhật', slug: 'new' },
             { name: 'Nữ diễn viên', slug: 'actresses' },
             { name: 'Bảng xếp hạng diễn viên', slug: 'actresses/ranking' }
         ]
@@ -90,7 +91,6 @@ function getUrlList(slug, filtersJson) {
         params.push("sort=" + encodeURIComponent(sort));
     }
 
-    // Hỗ trợ thêm các bộ lọc diễn viên nếu App truyền vào filtersJson
     var actressFilterKeys = ["height", "cup", "age", "debut"];
     for (var i = 0; i < actressFilterKeys.length; i++) {
         var k = actressFilterKeys[i];
@@ -224,14 +224,10 @@ function extractPagination(html, itemCount) {
     };
 }
 
-/**
- * Parse danh sách nữ diễn viên từ HTML trang /vi/actresses
- */
 function parseActressList(html) {
     var items = [];
     var seen = {};
 
-    // Khớp từng <li> chứa link tới /actresses/<slug>
     var liRegex = /<li[^>]*>([\s\S]*?href="[^"]*\/actresses\/([^"?#\/]+)[^"]*"[\s\S]*?)<\/li>/gi;
     var match;
 
@@ -267,9 +263,6 @@ function parseActressList(html) {
     return items;
 }
 
-/**
- * Giải mã chuỗi JS đóng gói dạng eval(function(p,a,c,k,e,d)...)
- */
 function unpackPacker(packedCode) {
     try {
         var match = packedCode.match(/eval\(function\(p,a,c,k,e,[rd]\)\{[\s\S]*?\}\('([\s\S]*?)',\s*(\d+),\s*(\d+),\s*'([\s\S]*?)'\.split\('\|'\)/);
@@ -299,9 +292,6 @@ function unpackPacker(packedCode) {
     }
 }
 
-/**
- * Trích xuất link stream (.m3u8 / .mp4) từ HTML trang chi tiết video
- */
 function extractStreamFromHtml(html) {
     if (!html) return { url: "", mimeType: "" };
 
@@ -361,7 +351,6 @@ function extractStreamFromHtml(html) {
 
 function parseListResponse(html) {
     try {
-        // Nếu HTML là trang danh sách nữ diễn viên (/actresses)
         if (/\/actresses\/[^"'\s<>]+/i.test(html) && !/class="[^"]*thumbnail[^"]*"/i.test(html)) {
             var actressItems = parseActressList(html);
             return JSON.stringify({
@@ -370,7 +359,6 @@ function parseListResponse(html) {
             });
         }
 
-        // Mặc định parse danh sách video (dùng cho trang chủ, mục video, tìm kiếm, và trang video của từng diễn viên)
         var items = [];
         var seen = {};
 
