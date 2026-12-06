@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin - Nguonc (https://phim.nguonc.com) - Embed Player Mode
+// VAAPP Plugin - Nguonc (https://phim.nguonc.com)
 // =============================================================================
 
 var NGUONC_BASE_URL = "https://phim.nguonc.com";
@@ -12,7 +12,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "nguonc_phim",
         "name": "NguồnC Phim",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "baseUrl": NGUONC_BASE_URL,
         "iconUrl": "https://phim.nguonc.com/favicon.ico",
         "isEnabled": true,
@@ -94,7 +94,15 @@ function getUrlSearch(keyword, filtersJson) {
 }
 
 function getUrlDetail(slug) {
-    return NGUONC_BASE_URL + "/api/film/" + encodeURIComponent(slug || "");
+    var cleanSlug = String(slug || "");
+    if (cleanSlug.indexOf("http://") === 0 || cleanSlug.indexOf("https://") === 0) {
+        return cleanSlug;
+    }
+    // Hỗ trợ nếu app truyền id dạng "hoa-thien-cot::sv0::tap-1::0"
+    if (cleanSlug.indexOf("::") !== -1) {
+        cleanSlug = cleanSlug.split("::")[0];
+    }
+    return NGUONC_BASE_URL + "/api/film/" + encodeURIComponent(cleanSlug);
 }
 
 function getUrlCategories() { return ""; }
@@ -173,32 +181,43 @@ function extractAllCategories(categories) {
 }
 
 // =============================================================================
-// NHÓM 3: PARSER & LUỒNG PHÁT EMBED
+// NHÓM 3: PARSER & LUỒNG PHÁT VIDEO
 // =============================================================================
 
 var _nguoncEmbedMap = {};
+var _lastSelectedEpisodeMeta = null;
 
 function buildEpisodeKey(movieSlug, serverIndex, epSlug, epIndex) {
     var safeSlug = epSlug || ("tap-" + (epIndex + 1));
     return String(movieSlug || "") + "::sv" + String(serverIndex) + "::" + String(safeSlug) + "::" + String(epIndex);
 }
 
-function extractEmbedUrl(obj) {
+function extractPlayableUrl(obj) {
     if (!obj || typeof obj !== "object") return "";
-    return normalizeMediaUrl(obj.embed || obj.link_embed || obj.url || obj.m3u8 || obj.link_m3u8 || "");
+    return normalizeMediaUrl(obj.embed || obj.link_embed || obj.m3u8 || obj.link_m3u8 || obj.url || "");
 }
 
-function buildEmbedPayload(embedUrl) {
-    var finalUrl = normalizeMediaUrl(embedUrl);
+function buildPlayerHeaders(targetUrl) {
+    var headers = {
+        "Referer": NGUONC_BASE_URL + "/",
+        "Origin": NGUONC_BASE_URL,
+        "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+    };
+    if (targetUrl && targetUrl.indexOf("streamc.xyz") !== -1) {
+        headers["Referer"] = NGUONC_BASE_URL + "/";
+    }
+    return headers;
+}
+
+function buildEmbedPayload(targetUrl) {
+    var finalUrl = normalizeMediaUrl(targetUrl);
     if (!finalUrl) {
         return JSON.stringify({ url: "" });
     }
     return JSON.stringify({
         url: finalUrl,
         isEmbed: false,
-        headers: {
-            "Referer": NGUONC_BASE_URL + "/"
-        },
+        headers: buildPlayerHeaders(finalUrl),
         subtitles: []
     });
 }
@@ -270,16 +289,22 @@ function parseMovieDetail(html) {
                 var epItem = rawItems[eIdx] || {};
                 var epSlug = epItem.slug || ("tap-" + (eIdx + 1));
                 var epKey = buildEpisodeKey(movieSlug, sIdx, epSlug, eIdx);
-                var embedUrl = extractEmbedUrl(epItem);
+                var playableUrl = extractPlayableUrl(epItem);
 
-                _nguoncEmbedMap[epKey] = embedUrl;
+                _nguoncEmbedMap[epKey] = {
+                    url: playableUrl,
+                    serverIndex: sIdx,
+                    serverName: serverName,
+                    epIndex: eIdx,
+                    epSlug: epSlug
+                };
 
                 episodes.push({
                     id: epKey,
                     name: epItem.name || ("Tập " + (eIdx + 1)),
                     slug: epSlug,
-                    embed: embedUrl,
-                    url: embedUrl
+                    url: playableUrl,
+                    embed: playableUrl
                 });
             }
 
@@ -329,34 +354,36 @@ function parseDetailResponse(html) {
             return JSON.stringify({ url: "" });
         }
 
-        // 1. Khớp trực tiếp key tập đã lưu từ parseMovieDetail
+        // 1. App truyền thẳng epKey đã lưu trong cache
         if (_nguoncEmbedMap[raw]) {
-            return buildEmbedPayload(_nguoncEmbedMap[raw]);
+            _lastSelectedEpisodeMeta = _nguoncEmbedMap[raw];
+            return buildEmbedPayload(_nguoncEmbedMap[raw].url);
         }
 
-        // 2. App truyền thẳng URL embed
+        // 2. App truyền thẳng URL embed / m3u8
         if (raw.indexOf("http://") === 0 || raw.indexOf("https://") === 0 || raw.indexOf("//") === 0) {
             return buildEmbedPayload(raw);
         }
 
-        // 3. App truyền JSON (từ /api/film/{slug} hoặc object tập phim)
+        // 3. App fetch lại /api/film/{slug} và truyền JSON nguyên bản vào đây
         if (raw.charAt(0) === "{") {
             var parsed = JSON.parse(raw);
 
             if (parsed.episodeId && _nguoncEmbedMap[parsed.episodeId]) {
-                return buildEmbedPayload(_nguoncEmbedMap[parsed.episodeId]);
+                _lastSelectedEpisodeMeta = _nguoncEmbedMap[parsed.episodeId];
+                return buildEmbedPayload(_nguoncEmbedMap[parsed.episodeId].url);
             }
 
-            var directEmbed = extractEmbedUrl(parsed);
-            if (directEmbed) {
-                return buildEmbedPayload(directEmbed);
+            var directUrl = extractPlayableUrl(parsed);
+            if (directUrl) {
+                return buildEmbedPayload(directUrl);
             }
 
             var movie = parsed.movie || parsed;
             if (movie && Array.isArray(movie.episodes)) {
-                var targetEpSlug = parsed.episodeSlug || parsed.epSlug || parsed.slug || "";
-                var targetServerName = parsed.serverName || parsed.server_name || "";
-                var firstAvailableEmbed = "";
+                var targetEpSlug = parsed.episodeSlug || parsed.epSlug || parsed.slug || (_lastSelectedEpisodeMeta && _lastSelectedEpisodeMeta.epSlug) || "";
+                var targetServerName = parsed.serverName || parsed.server_name || (_lastSelectedEpisodeMeta && _lastSelectedEpisodeMeta.serverName) || "";
+                var firstUrl = "";
 
                 for (var sIdx = 0; sIdx < movie.episodes.length; sIdx++) {
                     var epGroup = movie.episodes[sIdx] || {};
@@ -366,18 +393,18 @@ function parseDetailResponse(html) {
                     var items = Array.isArray(epGroup.items) ? epGroup.items : [];
                     for (var eIdx = 0; eIdx < items.length; eIdx++) {
                         var item = items[eIdx] || {};
-                        var epEmbed = extractEmbedUrl(item);
-                        if (!firstAvailableEmbed && epEmbed) {
-                            firstAvailableEmbed = epEmbed;
+                        var itemUrl = extractPlayableUrl(item);
+                        if (!firstUrl && itemUrl) {
+                            firstUrl = itemUrl;
                         }
-                        if (targetEpSlug && item.slug === targetEpSlug && epEmbed) {
-                            return buildEmbedPayload(epEmbed);
+                        if (targetEpSlug && item.slug === targetEpSlug && itemUrl) {
+                            return buildEmbedPayload(itemUrl);
                         }
                     }
                 }
 
-                if (firstAvailableEmbed) {
-                    return buildEmbedPayload(firstAvailableEmbed);
+                if (firstUrl) {
+                    return buildEmbedPayload(firstUrl);
                 }
             }
         }
