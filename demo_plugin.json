@@ -40,6 +40,14 @@
         "baseUrl": "https://vlxx.cam",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/vlxx.js",
         "iconUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/vlxx.ico"
+    },
+    {
+        "id": "stripchat",
+        "name": "Stripchat",
+        "version": "1.0.0",
+        "baseUrl": "https://vi.stripchat.global",
+        "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo1.js",
+        "iconUrl": "https://vi.stripchat.global/assets/icons/appicon_stripchat.global.png"
     }
   ]
 }
