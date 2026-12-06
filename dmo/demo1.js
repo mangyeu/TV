@@ -29,8 +29,8 @@ var STREAM_HEADERS = {
 
 function getManifest() {
     return JSON.stringify({
-        "id": "stripchat_global_vi",
-        "name": "Stripchat Global (VI)",
+        "id": "stripchat",
+        "name": "Stripchat",
         "version": "1.2.0",
         "baseUrl": BASE_URL,
         "iconUrl": CDN_ASSETS_URL + "/assets/icons/appicon_stripchat.global.png",
