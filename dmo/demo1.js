@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin - Nguonc (https://phim.nguonc.com)
+// VAAPP Plugin - Nguonc (https://phim.nguonc.com) - Embed Player Mode
 // =============================================================================
 
 var NGUONC_BASE_URL = "https://phim.nguonc.com";
@@ -12,14 +12,14 @@ function getManifest() {
     return JSON.stringify({
         "id": "nguonc_phim",
         "name": "NguồnC Phim",
-        "version": "1.0.1",
+        "version": "1.0.3",
         "baseUrl": NGUONC_BASE_URL,
         "iconUrl": "https://phim.nguonc.com/favicon.ico",
         "isEnabled": true,
         "isAdult": false,
         "type": "MOVIE",
         "layoutType": "VERTICAL",
-        "playerType": "auto"
+        "playerType": "embed"
     });
 }
 
@@ -173,47 +173,34 @@ function extractAllCategories(categories) {
 }
 
 // =============================================================================
-// NHÓM 3: PARSER & LUỒNG PHÁT VIDEO
+// NHÓM 3: PARSER & LUỒNG PHÁT EMBED
 // =============================================================================
 
-var _nguoncStreamMap = {};
+var _nguoncEmbedMap = {};
 
 function buildEpisodeKey(movieSlug, serverIndex, epSlug, epIndex) {
     var safeSlug = epSlug || ("tap-" + (epIndex + 1));
     return String(movieSlug || "") + "::sv" + String(serverIndex) + "::" + String(safeSlug) + "::" + String(epIndex);
 }
 
-function buildPlaybackPayload(streamInfo) {
-    if (!streamInfo) {
+function extractEmbedUrl(obj) {
+    if (!obj || typeof obj !== "object") return "";
+    return normalizeMediaUrl(obj.embed || obj.link_embed || obj.url || obj.m3u8 || obj.link_m3u8 || "");
+}
+
+function buildEmbedPayload(embedUrl) {
+    var finalUrl = normalizeMediaUrl(embedUrl);
+    if (!finalUrl) {
         return JSON.stringify({ url: "" });
     }
-
-    var m3u8Url = normalizeMediaUrl(streamInfo.m3u8 || streamInfo.link_m3u8 || "");
-    var embedUrl = normalizeMediaUrl(streamInfo.embed || streamInfo.link_embed || "");
-    var headers = {
-        "Referer": NGUONC_BASE_URL + "/"
-    };
-
-    if (m3u8Url) {
-        return JSON.stringify({
-            url: m3u8Url,
-            mimeType: "application/x-mpegURL",
-            headers: headers,
-            subtitles: []
-        });
-    }
-
-    if (embedUrl) {
-        // Nếu app của bạn tự bóc stream từ embed.php qua parseEmbedResponse, đổi isEmbed thành true
-        return JSON.stringify({
-            url: embedUrl,
-            isEmbed: false,
-            headers: headers,
-            subtitles: []
-        });
-    }
-
-    return JSON.stringify({ url: "" });
+    return JSON.stringify({
+        url: finalUrl,
+        isEmbed: false,
+        headers: {
+            "Referer": NGUONC_BASE_URL + "/"
+        },
+        subtitles: []
+    });
 }
 
 function parseListResponse(html) {
@@ -283,25 +270,16 @@ function parseMovieDetail(html) {
                 var epItem = rawItems[eIdx] || {};
                 var epSlug = epItem.slug || ("tap-" + (eIdx + 1));
                 var epKey = buildEpisodeKey(movieSlug, sIdx, epSlug, eIdx);
+                var embedUrl = extractEmbedUrl(epItem);
 
-                var m3u8Url = normalizeMediaUrl(epItem.m3u8 || epItem.link_m3u8 || "");
-                var embedUrl = normalizeMediaUrl(epItem.embed || epItem.link_embed || "");
-
-                _nguoncStreamMap[epKey] = {
-                    m3u8: m3u8Url,
-                    embed: embedUrl,
-                    serverName: serverName,
-                    episodeName: epItem.name || "",
-                    episodeSlug: epSlug,
-                    movieSlug: movieSlug
-                };
+                _nguoncEmbedMap[epKey] = embedUrl;
 
                 episodes.push({
                     id: epKey,
                     name: epItem.name || ("Tập " + (eIdx + 1)),
                     slug: epSlug,
-                    m3u8: m3u8Url,
-                    embed: embedUrl
+                    embed: embedUrl,
+                    url: embedUrl
                 });
             }
 
@@ -342,7 +320,7 @@ function parseMovieDetail(html) {
 
 function parseDetailResponse(html) {
     try {
-        if (typeof html !== "string") {
+        if (!html || typeof html !== "string") {
             return JSON.stringify({ url: "" });
         }
 
@@ -351,28 +329,34 @@ function parseDetailResponse(html) {
             return JSON.stringify({ url: "" });
         }
 
-        if (_nguoncStreamMap[raw]) {
-            return buildPlaybackPayload(_nguoncStreamMap[raw]);
+        // 1. Khớp trực tiếp key tập đã lưu từ parseMovieDetail
+        if (_nguoncEmbedMap[raw]) {
+            return buildEmbedPayload(_nguoncEmbedMap[raw]);
         }
 
+        // 2. App truyền thẳng URL embed
+        if (raw.indexOf("http://") === 0 || raw.indexOf("https://") === 0 || raw.indexOf("//") === 0) {
+            return buildEmbedPayload(raw);
+        }
+
+        // 3. App truyền JSON (từ /api/film/{slug} hoặc object tập phim)
         if (raw.charAt(0) === "{") {
             var parsed = JSON.parse(raw);
 
-            if (parsed.episodeId && _nguoncStreamMap[parsed.episodeId]) {
-                return buildPlaybackPayload(_nguoncStreamMap[parsed.episodeId]);
+            if (parsed.episodeId && _nguoncEmbedMap[parsed.episodeId]) {
+                return buildEmbedPayload(_nguoncEmbedMap[parsed.episodeId]);
             }
 
-            if (parsed.url) {
-                return buildPlaybackPayload({
-                    m3u8: parsed.url.indexOf(".m3u8") !== -1 ? parsed.url : "",
-                    embed: parsed.url.indexOf(".m3u8") === -1 ? parsed.url : ""
-                });
+            var directEmbed = extractEmbedUrl(parsed);
+            if (directEmbed) {
+                return buildEmbedPayload(directEmbed);
             }
 
             var movie = parsed.movie || parsed;
             if (movie && Array.isArray(movie.episodes)) {
-                var targetEpSlug = parsed.episodeSlug || parsed.slug || "";
-                var targetServerName = parsed.serverName || "";
+                var targetEpSlug = parsed.episodeSlug || parsed.epSlug || parsed.slug || "";
+                var targetServerName = parsed.serverName || parsed.server_name || "";
+                var firstAvailableEmbed = "";
 
                 for (var sIdx = 0; sIdx < movie.episodes.length; sIdx++) {
                     var epGroup = movie.episodes[sIdx] || {};
@@ -382,10 +366,18 @@ function parseDetailResponse(html) {
                     var items = Array.isArray(epGroup.items) ? epGroup.items : [];
                     for (var eIdx = 0; eIdx < items.length; eIdx++) {
                         var item = items[eIdx] || {};
-                        if (!targetEpSlug || item.slug === targetEpSlug) {
-                            return buildPlaybackPayload(item);
+                        var epEmbed = extractEmbedUrl(item);
+                        if (!firstAvailableEmbed && epEmbed) {
+                            firstAvailableEmbed = epEmbed;
+                        }
+                        if (targetEpSlug && item.slug === targetEpSlug && epEmbed) {
+                            return buildEmbedPayload(epEmbed);
                         }
                     }
+                }
+
+                if (firstAvailableEmbed) {
+                    return buildEmbedPayload(firstAvailableEmbed);
                 }
             }
         }
@@ -397,29 +389,7 @@ function parseDetailResponse(html) {
 }
 
 function parseEmbedResponse(html, sourceUrl) {
-    try {
-        if (!html || typeof html !== "string") {
-            return JSON.stringify({ url: "", isEmbed: false });
-        }
-
-        // Nếu trang embed có nhúng trực tiếp link .m3u8 hoặc .mp4
-        var streamMatch = html.match(/https?:\/\/[^\s"'<>]+\.(?:m3u8|mp4)[^\s"'<>]*/i);
-        if (streamMatch && streamMatch[0]) {
-            var foundUrl = streamMatch[0].replace(/\\\//g, "/");
-            return JSON.stringify({
-                url: foundUrl,
-                isEmbed: false,
-                mimeType: foundUrl.indexOf(".m3u8") !== -1 ? "application/x-mpegURL" : "video/mp4",
-                headers: {
-                    "Referer": sourceUrl || (NGUONC_BASE_URL + "/")
-                }
-            });
-        }
-
-        return JSON.stringify({ url: "", isEmbed: false });
-    } catch (e) {
-        return JSON.stringify({ url: "", isEmbed: false });
-    }
+    return JSON.stringify({ url: "", isEmbed: false });
 }
 
 function parseCategoriesResponse(html) { return "[]"; }
