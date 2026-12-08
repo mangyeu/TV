@@ -1,8 +1,9 @@
 // =============================================================================
-// VAAPP Plugin - Phimbet.top (Optimized)
+// VAAPP Plugin - Phimbet.top (All Streams Updated)
 // =============================================================================
 
 var BASE_URL = "https://phimbet.top";
+var HYDRAX_URL = "https://playhydrax.com";
 
 var _PATTERNS = {
     itemBlock: /<li[^>]*class="[^"]*film-item[^"]*"[^>]*>([\s\S]*?)<\/li>/gi,
@@ -39,7 +40,7 @@ var _PATTERNS = {
     subtitle: /(?:["']?(?:file|src|url|track)["']?\s*[:=]\s*["']([^"']+\.(?:vtt|srt|ass)(?:\?[^"']*)?)["']|(https?:\/\/[^\s"'<>\\]+\.(?:vtt|srt|ass)(?:\?[^\s"'<>\\]*)?))/gi,
     subLabel: /["']?(?:label|name|language|lang|srclang)["']?\s*[:=]\s*["']([^"']+)["']/i,
 
-    embedUrl: /(?:"embedUrl"\s*[:=]\s*["']([^"']+)["']|<iframe[^>]*\b(?:src|data-src|data-url)=["']([^"']+)["']|(https?:\/\/[^\s"'<>\\]+\/embed\/[^\s"'<>\\]+)|(\/embed\/[^\s"'<>\\]+))/gi,
+    embedUrl: /(?:"embedUrl"\s*[:=]\s*["']([^"']+)["']|<iframe[^>]*\b(?:src|data-src|data-url)=["']([^"']+)["']|(https?:\/\/[^\s"'<>\\]*(?:\/embed\/|playhydrax\.com)[^\s"'<>\\]*)|(\/embed\/[^\s"'<>\\]+))/gi,
     packer: /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[dr]\s*\)\s*\{[\s\S]*?\}\s*\(\s*(['"])([\s\S]*?)\1\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(['"])([\s\S]*?)\6\.split\s*\(\s*(['"])(.*?)\7\s*\)/gi,
     base64Token: /(?:atob\s*\(\s*["']([A-Za-z0-9+/=]{20,})["']\s*\)|["']([A-Za-z0-9+/=]{28,})["'])/g
 };
@@ -52,7 +53,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "phimbet_top",
         "name": "Phimbet.top",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "baseUrl": BASE_URL,
         "iconUrl": BASE_URL + "/Theme/images/logo.png?v=2",
         "isEnabled": true,
@@ -359,22 +360,45 @@ function _extractEmbedUrl(html) {
     return "";
 }
 
+function _resolveEmbedHeaders(targetUrl, sourceUrl, isEmbed) {
+    var targetOrigin = _extractOrigin(targetUrl);
+    var sourceOrigin = sourceUrl ? _extractOrigin(sourceUrl) : BASE_URL;
+    var isHydrax = /playhydrax\.com/i.test(targetOrigin)
+        || /playhydrax\.com/i.test(sourceOrigin)
+        || /playhydrax\.com/i.test(String(sourceUrl || ""));
+
+    if (isHydrax) {
+        return {
+            "Referer": HYDRAX_URL + "/",
+            "Origin": HYDRAX_URL
+        };
+    }
+
+    if (isEmbed) {
+        return {
+            "Referer": sourceUrl || (BASE_URL + "/"),
+            "Origin": sourceOrigin
+        };
+    }
+
+    return {
+        "Referer": sourceUrl ? (sourceOrigin + "/") : (BASE_URL + "/"),
+        "Origin": sourceOrigin || BASE_URL
+    };
+}
+
 function _buildStreamResult(rawUrl, sourceUrl, isEmbed, subtitles) {
     var cleanUrl = _decodeHtml(String(rawUrl || "").replace(/\\\//g, "/"));
     if (!cleanUrl) return null;
 
     var abs = _absUrl(cleanUrl);
-    var ref = isEmbed ? (sourceUrl || (BASE_URL + "/")) : (BASE_URL + "/");
-    var origin = _extractOrigin(ref);
+    var headers = _resolveEmbedHeaders(abs, sourceUrl, isEmbed);
 
     if (isEmbed) {
         return {
             url: abs,
             isEmbed: true,
-            headers: {
-                "Referer": ref,
-                "Origin": origin
-            },
+            headers: headers,
             subtitles: subtitles || []
         };
     }
@@ -383,10 +407,7 @@ function _buildStreamResult(rawUrl, sourceUrl, isEmbed, subtitles) {
         url: abs,
         isEmbed: false,
         mimeType: _detectMimeType(abs),
-        headers: {
-            "Referer": BASE_URL + "/",
-            "Origin": BASE_URL
-        },
+        headers: headers,
         subtitles: subtitles || []
     };
 }
@@ -597,13 +618,11 @@ function _resolveStreamFromHtml(html, sourceUrl) {
     var embedResult = _buildStreamResult(embedUrl, sourceUrl, true, subtitles);
     if (embedResult) return embedResult;
 
+    var fallbackHeaders = _resolveEmbedHeaders(sourceUrl || BASE_URL, sourceUrl, false);
     return {
         url: "",
         isEmbed: false,
-        headers: {
-            "Referer": BASE_URL + "/",
-            "Origin": BASE_URL
-        },
+        headers: fallbackHeaders,
         subtitles: subtitles
     };
 }
