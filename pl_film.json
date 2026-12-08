@@ -10,9 +10,9 @@
             "iconUrl": "https://tvhay.buzz/favicon.png"
         },
         {
-            "id": "kkphim_vaapp",
+            "id": "kkphim",
             "name": "KKPhim",
-            "version": "1.0.0",
+            "version": "1.0.2",
             "baseUrl": "https://phimapi.com",
             "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/kkphim_vaapp.js",
             "iconUrl": "https://kkphim.com/favicon.ico"
