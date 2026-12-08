@@ -1,438 +1,363 @@
 // =============================================================================
-// VAAPP Plugin - KKPhim
-// API chính thức được tài liệu hóa tại https://kkphim.com/api-document
-// API base: https://phimapi.com
+// CONFIGURATION & METADATA
 // =============================================================================
 
-var KK_API = "https://phimapi.com";
-var KK_SITE = "https://kkphim.com";
+var IMAGE_CDN_BASE = "https://phimimg.com/";
+var API_BASE = "https://phimapi.com";
 
 function getManifest() {
     return JSON.stringify({
-        id: "kkphim_vaapp",
-        name: "KKPhim",
-        version: "1.0.0",
-        baseUrl: KK_API,
-        iconUrl: "https://kkphim.com/favicon.ico",
-        isEnabled: true,
-        isAdult: false,
-        type: "MOVIE",
-        layoutType: "VERTICAL",
-        playerType: "auto"
+        "id": "kkphim",
+        "name": "KKPhim",
+        "version": "1.0.2",
+        "baseUrl": API_BASE,
+        "iconUrl": "https://raw.githubusercontent.com/youngbi/repo/main/plugins/kkphim.png",
+        "isEnabled": true,
+        "type": "MOVIE"
     });
 }
 
 function getHomeSections() {
     return JSON.stringify([
-        { slug: "phim-moi", title: "Phim Mới Cập Nhật", type: "Gird", path: "" },
-        { slug: "phim-bo", title: "Phim Bộ", type: "Horizontal", path: "" },
-        { slug: "phim-le", title: "Phim Lẻ", type: "Horizontal", path: "" },
-        { slug: "hoat-hinh", title: "Hoạt Hình", type: "Horizontal", path: "" },
-        { slug: "tv-shows", title: "TV Shows", type: "Horizontal", path: "" },
-        { slug: "phim-chieu-rap", title: "Phim Chiếu Rạp", type: "Horizontal", path: "" }
+        { slug: 'phim-chieu-rap', title: 'Phim Chiếu Rạp', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'phim-bo', title: 'Phim Bộ', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'phim-le', title: 'Phim Lẻ', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'hoat-hinh', title: 'Hoạt Hình', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'tv-shows', title: 'TV Shows', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'subteam', title: 'Subteam', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'phim-thuyet-minh', title: 'Phim Thuyết Minh', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'phim-long-tieng', title: 'Phim Lồng Tiếng', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'phim-moi-cap-nhat-v3', title: 'Phim Mới Cập Nhật', type: 'Grid', path: 'danh-sach' }
     ]);
 }
 
 function getPrimaryCategories() {
     return JSON.stringify([
-        { name: "Hành Động", slug: "hanh-dong" },
-        { name: "Tình Cảm", slug: "tinh-cam" },
-        { name: "Hài Hước", slug: "hai-huoc" },
-        { name: "Kinh Dị", slug: "kinh-di" },
-        { name: "Viễn Tưởng", slug: "vien-tuong" },
-        { name: "Hoạt Hình", slug: "hoat-hinh" },
-        { name: "Cổ Trang", slug: "co-trang" },
-        { name: "Phiêu Lưu", slug: "phieu-luu" },
-        { name: "Tâm Lý", slug: "tam-ly" },
-        { name: "Võ Thuật", slug: "vo-thuat" }
+        { name: 'Phim mới', slug: 'phim-moi-cap-nhat-v3' },
+        { name: 'Phim bộ', slug: 'phim-bo' },
+        { name: 'Phim lẻ', slug: 'phim-le' },
+        { name: 'TV shows', slug: 'tv-shows' },
+        { name: 'Hoạt hình', slug: 'hoat-hinh' },
+        { name: 'Phim vietsub', slug: 'phim-vietsub' },
+        { name: 'Phim thuyết minh', slug: 'phim-thuyet-minh' },
+        { name: 'Phim lồng tiếng', slug: 'phim-long-tieng' },
+        { name: 'Subteam', slug: 'subteam' },
+        { name: 'Phim chiếu rạp', slug: 'phim-chieu-rap' }
     ]);
 }
 
 function getFilterConfig() {
     return JSON.stringify({
         sort: [
-            { name: "Mới cập nhật", value: "modified.time-desc" },
-            { name: "Năm mới nhất", value: "year-desc" },
-            { name: "Năm cũ nhất", value: "year-asc" }
-        ],
-        category: [],
-        country: [],
-        year: []
+            { name: 'Thời gian cập nhật', value: 'modified.time' },
+            { name: 'Năm phát hành', value: 'year' },
+            { name: 'Theo ID', value: '_id' }
+        ]
     });
 }
 
-// Helpers ---------------------------------------------------------------------
-
-function kkParseJson(value) {
-    if (value && typeof value === "object") return value;
-    try { return JSON.parse(value || "{}"); } catch (e) { return {}; }
-}
-
-function kkEncode(value) {
-    return encodeURIComponent(value == null ? "" : String(value));
-}
-
-function kkQuery(filters) {
-    var parts = [];
-    var keys = ["page", "limit", "category", "country", "year", "sort_field", "sort_type", "sort_lang"];
-    for (var i = 0; i < keys.length; i++) {
-        var key = keys[i];
-        if (filters[key] !== undefined && filters[key] !== null && filters[key] !== "") {
-            parts.push(encodeURIComponent(key) + "=" + kkEncode(filters[key]));
-        }
-    }
-
-    // VAAPP có thể truyền sort dưới dạng "field-type".
-    if (filters.sort && !filters.sort_field) {
-        var sortParts = String(filters.sort).split("-");
-        if (sortParts.length > 1) {
-            parts.push("sort_field=" + kkEncode(sortParts.slice(0, -1).join("-")));
-            parts.push("sort_type=" + kkEncode(sortParts[sortParts.length - 1]));
-        }
-    }
-    return parts.length ? "?" + parts.join("&") : "";
-}
-
-function kkItems(data) {
-    if (!data) return [];
-    if (data.data && data.data.items) return data.data.items;
-    if (data.items) return data.items;
-    if (data.data && data.data.data && data.data.data.items) return data.data.data.items;
-    return [];
-}
-
-function kkPagination(data) {
-    var p = {};
-    if (data && data.data && data.data.params && data.data.params.pagination) {
-        p = data.data.params.pagination;
-    } else if (data && data.pagination) {
-        p = data.pagination;
-    }
-    return {
-        currentPage: Number(p.currentPage || p.current_page || 1),
-        totalPages: Number(p.totalPages || p.total_pages || p.pageRanges || 1)
-    };
-}
-
-function kkAbsoluteImage(url, pathImage) {
-    if (!url) return "";
-    url = String(url);
-    if (/^https?:\/\//i.test(url)) return url;
-    if (url.indexOf("//") === 0) return "https:" + url;
-    var base = pathImage || "https://phimimg.com/";
-    if (base.charAt(base.length - 1) !== "/") base += "/";
-    return base + url.replace(/^\/+/, "");
-}
-
-function kkMovieItem(item, pathImage) {
-    return {
-        id: item.slug || item._id || item.id || "",
-        title: item.name || item.title || item.origin_name || "Chưa có tên",
-        posterUrl: kkAbsoluteImage(item.thumb_url || item.poster_url || item.poster, pathImage),
-        backdropUrl: kkAbsoluteImage(item.poster_url || item.thumb_url, pathImage),
-        description: item.content || item.description || "",
-        year: item.year || "",
-        quality: item.quality || "",
-        status: item.episode_current || item.status || "",
-        rating: item.tmdb && item.tmdb.vote_average ? Number(item.tmdb.vote_average) : 0,
-        duration: item.time || "",
-        category: item.category && item.category.length ? item.category[0].name : ""
-    };
-}
-
-// URL builders ----------------------------------------------------------------
+// =============================================================================
+// URL GENERATION
+// =============================================================================
 
 function getUrlList(slug, filtersJson) {
-    var filters = kkParseJson(filtersJson);
-    var page = Number(filters.page || 1);
-    filters.page = page;
+    try {
+        var filters = JSON.parse(filtersJson || "{}");
+        var page = filters.page || 1;
+        var limit = filters.limit || 24;
 
-    var routes = {
-        "": "/v1/api/home",
-        "home": "/v1/api/home",
-        "phim-moi": "/danh-sach/phim-moi-cap-nhat",
-        "phim-bo": "/danh-sach/phim-bo",
-        "phim-le": "/danh-sach/phim-le",
-        "hoat-hinh": "/danh-sach/hoat-hinh",
-        "tv-shows": "/danh-sach/tv-shows",
-        "phim-chieu-rap": "/danh-sach/phim-chieu-rap"
-    };
+        var listSlugs = [
+            'phim-vietsub', 'subteam', 'phim-thuyet-minh', 'phim-long-tieng',
+            'phim-bo', 'phim-le', 'hoat-hinh', 'tv-shows', 'phim-chieu-rap',
+            'phim-moi-cap-nhat', 'phim-moi-cap-nhat-v3'
+        ];
 
-    var route = routes[slug];
-    if (!route && slug) {
-        if (slug.indexOf("the-loai-") === 0) {
-            route = "/v1/api/the-loai/" + kkEncode(slug.substring(10));
-        } else if (slug.indexOf("quoc-gia-") === 0) {
-            route = "/v1/api/quoc-gia/" + kkEncode(slug.substring(9));
-        } else if (slug.indexOf("nam-") === 0) {
-            route = "/v1/api/nam/" + kkEncode(slug.substring(4));
-        } else {
-            route = "/v1/api/danh-sach/" + kkEncode(slug);
+        var typeList = (slug === 'phim-moi') ? 'phim-moi-cap-nhat-v3' : slug;
+
+        if (typeList === 'phim-moi-cap-nhat-v3') {
+            return API_BASE + "/danh-sach/phim-moi-cap-nhat-v3?page=" + page + "&limit=" + limit;
         }
+
+        var basePath = listSlugs.indexOf(typeList) !== -1 ? "danh-sach" : "the-loai";
+        var url = API_BASE + "/v1/api/" + basePath + "/" + typeList + "?page=" + page + "&limit=" + limit;
+
+        if (filters.country) url += "&country=" + encodeURIComponent(filters.country);
+        if (filters.year) url += "&year=" + encodeURIComponent(filters.year);
+        if (filters.category) url += "&category=" + encodeURIComponent(filters.category);
+        if (filters.sort) url += "&sort_field=" + encodeURIComponent(filters.sort);
+
+        return url;
+    } catch (e) {
+        return API_BASE + "/v1/api/danh-sach/" + slug;
     }
-    if (!route) route = "/v1/api/home";
-    return KK_API + route + kkQuery(filters);
 }
 
 function getUrlSearch(keyword, filtersJson) {
-    var filters = kkParseJson(filtersJson);
-    filters.page = Number(filters.page || 1);
-    filters.limit = Number(filters.limit || 24);
-    return KK_API + "/v1/api/tim-kiem?keyword=" + kkEncode(keyword) + kkQuery(filters);
+    try {
+        var filters = JSON.parse(filtersJson || "{}");
+        var limit = filters.limit || 24;
+        var page = filters.page || 1;
+        return API_BASE + "/v1/api/tim-kiem?keyword=" + encodeURIComponent(keyword || "") + "&page=" + page + "&limit=" + limit;
+    } catch (e) {
+        return API_BASE + "/v1/api/tim-kiem?keyword=" + encodeURIComponent(keyword || "");
+    }
 }
 
 function getUrlDetail(slug) {
-    // API chi tiết trả về movie và danh sách episodes trong cùng response.
-    return KK_API + "/phim/" + kkEncode(slug);
+    return API_BASE + "/phim/" + encodeURIComponent(slug || "");
 }
 
-function getUrlCategories() {
-    return KK_API + "/the-loai";
+function getUrlCategories() { return API_BASE + "/the-loai"; }
+function getUrlCountries() { return API_BASE + "/quoc-gia"; }
+function getUrlYears() { return ""; }
+
+// =============================================================================
+// STREAM & PARSERS
+// =============================================================================
+
+function normalizeStreamUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== "string") return "";
+    var trimmed = rawUrl.trim();
+    if (trimmed.indexOf("//") === 0) return "https:" + trimmed;
+    return trimmed;
 }
 
-function getUrlCountries() {
-    return KK_API + "/quoc-gia";
+function detectStreamType(url) {
+    if (!url) return "none";
+    var lower = url.toLowerCase();
+    if (lower.indexOf(".m3u8") !== -1) return "hls";
+    if (lower.indexOf(".mp4") !== -1) return "mp4";
+    return "embed";
 }
 
-function getUrlYears() {
-    return KK_API + "/nam";
-}
-
-// List/search parsers ----------------------------------------------------------
-
-function parseListResponse(raw) {
+function parseListResponse(apiResponseJson) {
     try {
-        var data = kkParseJson(raw);
-        var items = kkItems(data);
-        var pathImage = data.pathImage || (data.data && data.data.pathImage) || "";
-        var result = [];
-        for (var i = 0; i < items.length; i++) {
-            result.push(kkMovieItem(items[i], pathImage));
+        var response = JSON.parse(apiResponseJson || "{}");
+        var data = response.data || {};
+        var items = [];
+
+        if (Array.isArray(data)) {
+            items = data;
+        } else if (Array.isArray(data.items)) {
+            items = data.items;
+        } else if (Array.isArray(response.items)) {
+            items = response.items;
         }
-        return JSON.stringify({ items: result, pagination: kkPagination(data) });
-    } catch (e) {
+
+        var params = data.params || {};
+        var pagination = response.pagination || params.pagination || {};
+        var totalItems = pagination.totalItems || items.length;
+        var itemsPerPage = pagination.totalItemsPerPage || 24;
+
+        var movies = items.map(function (item) {
+            return {
+                id: item.slug || "",
+                title: item.name || "",
+                posterUrl: getPosterUrl(item.poster_url),
+                backdropUrl: getPosterUrl(item.thumb_url),
+                year: item.year || 0,
+                quality: item.quality || "",
+                episode_current: item.episode_current || "",
+                lang: item.lang || ""
+            };
+        });
+
+        return JSON.stringify({
+            items: movies,
+            pagination: {
+                currentPage: pagination.currentPage || 1,
+                totalPages: Math.max(1, Math.ceil(totalItems / itemsPerPage)),
+                totalItems: totalItems,
+                itemsPerPage: itemsPerPage
+            }
+        });
+    } catch (error) {
         return JSON.stringify({ items: [], pagination: { currentPage: 1, totalPages: 1 } });
     }
 }
 
-function parseSearchResponse(raw) {
-    return parseListResponse(raw);
+function parseSearchResponse(apiResponseJson) {
+    return parseListResponse(apiResponseJson);
 }
 
-// Movie detail parser ----------------------------------------------------------
-
-function parseMovieDetail(raw) {
+function parseMovieDetail(apiResponseJson) {
     try {
-        var data = kkParseJson(raw);
-        var movie = data.movie || (data.data && data.data.item) || data.item || {};
-        var episodeGroups = data.episodes || (data.data && data.data.item && data.data.item.episodes) || [];
+        var response = JSON.parse(apiResponseJson || "{}");
+        var movie = response.movie || {};
+        var episodes = Array.isArray(response.episodes) ? response.episodes : [];
+
         var servers = [];
+        for (var s = 0; s < episodes.length; s++) {
+            var server = episodes[s] || {};
+            var serverEpisodes = [];
+            var rawList = Array.isArray(server.server_data) ? server.server_data : [];
 
-        for (var s = 0; s < episodeGroups.length; s++) {
-            var group = episodeGroups[s] || {};
-            var sourceEpisodes = group.server_data || group.episodes || [];
-            var episodes = [];
+            for (var i = 0; i < rawList.length; i++) {
+                var ep = rawList[i] || {};
+                var m3u8Url = normalizeStreamUrl(ep.link_m3u8);
+                var embedUrl = normalizeStreamUrl(ep.link_embed);
+                var primaryUrl = m3u8Url || embedUrl;
+                var fallbackUrl = m3u8Url ? embedUrl : "";
 
-            for (var e = 0; e < sourceEpisodes.length; e++) {
-                var ep = sourceEpisodes[e] || {};
-                var playUrl = ep.link_m3u8 || ep.link_embed || ep.url || ep.file || "";
-                episodes.push({
-                    id: playUrl || ep.slug || "",
-                    name: ep.name || ("Tập " + (e + 1)),
-                    slug: ep.slug || "",
-                    headers: { "Referer": KK_SITE + "/" }
-                });
-            }
-
-            if (episodes.length) {
-                servers.push({
-                    name: group.server_name || group.name || ("Server " + (s + 1)),
-                    episodes: episodes
-                });
-            }
-        }
-
-        var cats = [];
-        if (movie.category && movie.category.length) {
-            for (var c = 0; c < movie.category.length; c++) cats.push(movie.category[c].name);
-        }
-
-        var actors = movie.actor || movie.actors || [];
-        var directors = movie.director || movie.directors || [];
-
-        return JSON.stringify({
-            id: movie.slug || movie._id || "",
-            title: movie.name || movie.origin_name || "Chưa có tên",
-            posterUrl: kkAbsoluteImage(movie.poster_url || movie.thumb_url),
-            backdropUrl: kkAbsoluteImage(movie.thumb_url || movie.poster_url),
-            description: movie.content || movie.description || "",
-            servers: servers,
-            quality: movie.quality || "",
-            year: movie.year || "",
-            rating: movie.tmdb && movie.tmdb.vote_average ? Number(movie.tmdb.vote_average) : 0,
-            status: movie.episode_current || movie.status || "",
-            duration: movie.time || "",
-            casts: actors.join ? actors.join(", ") : String(actors || ""),
-            director: directors.join ? directors.join(", ") : String(directors || ""),
-            category: cats.join(", ")
-        });
-    } catch (e) {
-        return JSON.stringify({
-            id: "",
-            title: "Không thể tải thông tin phim",
-            posterUrl: "",
-            backdropUrl: "",
-            description: "",
-            servers: [],
-            quality: "",
-            year: "",
-            rating: 0,
-            status: "",
-            duration: "",
-            casts: "",
-            director: "",
-            category: ""
-        });
-    }
-}
-
-// Resolve direct stream / embed ------------------------------------------------
-
-function parseDetailResponse(raw) {
-    try {
-        var data = kkParseJson(raw);
-        if (data.url) {
-            return JSON.stringify({
-                url: data.url,
-                headers: data.headers || { "Referer": KK_SITE + "/" },
-                subtitles: data.subtitles || [],
-                isEmbed: !!data.isEmbed,
-                mimeType: data.mimeType || ""
-            });
-        }
-
-        var groups = data.episodes || [];
-        for (var i = 0; i < groups.length; i++) {
-            var eps = groups[i].server_data || [];
-            if (eps.length) {
-                var url = eps[0].link_m3u8 || eps[0].link_embed || "";
-                if (url) {
-                    return JSON.stringify({
-                        url: url,
-                        headers: { "Referer": KK_SITE + "/" },
-                        subtitles: [],
-                        mimeType: url.indexOf(".m3u8") !== -1 ? "application/x-mpegURL" : ""
+                if (primaryUrl) {
+                    serverEpisodes.push({
+                        id: primaryUrl,
+                        streamUrl: primaryUrl,
+                        m3u8Url: m3u8Url,
+                        embedUrl: embedUrl,
+                        fallbackUrl: fallbackUrl,
+                        streamType: detectStreamType(primaryUrl),
+                        name: ep.name || ("Tập " + (i + 1)),
+                        slug: ep.slug || ""
                     });
                 }
             }
+
+            if (serverEpisodes.length > 0) {
+                servers.push({
+                    name: server.server_name || ("Server " + (s + 1)),
+                    episodes: serverEpisodes
+                });
+            }
         }
-    } catch (e) {}
 
-    var text = String(raw || "");
-    var m3u8 = text.match(/https?:\\?\/\\?\/[^"'\\\s<>]+?\.m3u8[^"'\\\s<>]*/i);
-    if (m3u8) {
+        var categories = (Array.isArray(movie.category) ? movie.category : [])
+            .map(function (c) { return c.name; }).filter(Boolean).join(", ");
+        var countries = (Array.isArray(movie.country) ? movie.country : [])
+            .map(function (c) { return c.name; }).filter(Boolean).join(", ");
+        var directors = (Array.isArray(movie.director) ? movie.director : [])
+            .filter(Boolean).join(", ");
+        var actors = (Array.isArray(movie.actor) ? movie.actor : [])
+            .filter(Boolean).join(", ");
+
+        var ratingValue = 0;
+        var tmdbId = "";
+        var tmdbSeason = 0;
+        var tmdbType = "";
+        if (movie.tmdb) {
+            if (movie.tmdb.vote_average) ratingValue = movie.tmdb.vote_average;
+            if (movie.tmdb.id) tmdbId = String(movie.tmdb.id);
+            if (movie.tmdb.season) tmdbSeason = parseInt(movie.tmdb.season, 10) || 0;
+            if (movie.tmdb.type) tmdbType = String(movie.tmdb.type);
+        }
+
         return JSON.stringify({
-            url: m3u8[0].replace(/\\\//g, "/").replace(/\\u0026/g, "&"),
-            headers: { "Referer": KK_SITE + "/" },
-            subtitles: [],
-            mimeType: "application/x-mpegURL"
+            id: movie.slug || "",
+            title: movie.name || "",
+            originName: movie.origin_name || "",
+            posterUrl: getPosterUrl(movie.poster_url),
+            backdropUrl: getPosterUrl(movie.thumb_url),
+            description: (movie.content || "").replace(/<[^>]*>/g, ""),
+            year: movie.year || 0,
+            rating: ratingValue,
+            quality: movie.quality || "",
+            duration: movie.time || "",
+            servers: servers,
+            episode_current: movie.episode_current || "",
+            lang: movie.lang || "",
+            category: categories,
+            country: countries,
+            director: directors,
+            casts: actors,
+            status: movie.status || "",
+            tmdbId: tmdbId,
+            tmdbSeason: tmdbSeason,
+            tmdbType: tmdbType
         });
+    } catch (error) {
+        return "null";
     }
-
-    var iframe = text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-    if (iframe) {
-        return JSON.stringify({
-            url: iframe[1],
-            headers: { "Referer": KK_SITE + "/" },
-            subtitles: [],
-            isEmbed: true
-        });
-    }
-
-    return JSON.stringify({ url: "", headers: {}, subtitles: [] });
 }
 
-function parseEmbedResponse(raw, sourceUrl) {
-    var text = String(raw || "");
+/**
+ * Hỗ trợ cả trường hợp đầu vào là JSON chi tiết phim hoặc chuỗi URL trực tiếp (m3u8 / embed).
+ */
+function parseDetailResponse(inputJsonOrUrl) {
     try {
-        var data = kkParseJson(raw);
-        var direct = data.url || data.file || data.link || data.link_m3u8 || data.stream;
-        if (direct) {
-            var isHls = String(direct).indexOf(".m3u8") !== -1;
-            return JSON.stringify({
-                url: direct,
-                isEmbed: false,
-                mimeType: isHls ? "application/x-mpegURL" : "",
-                headers: { "Referer": sourceUrl || KK_SITE + "/" }
-            });
+        var raw = (inputJsonOrUrl || "").trim();
+        var streamUrl = "";
+        var fallbackUrl = "";
+
+        if (raw.indexOf("{") === 0) {
+            var parsed = JSON.parse(raw);
+            if (parsed.movie || parsed.episodes) {
+                var detail = JSON.parse(parseMovieDetail(raw) || "null");
+                var firstEp = detail && detail.servers && detail.servers[0] && detail.servers[0].episodes
+                    ? detail.servers[0].episodes[0]
+                    : null;
+                if (firstEp) {
+                    streamUrl = firstEp.streamUrl || "";
+                    fallbackUrl = firstEp.fallbackUrl || "";
+                }
+            } else {
+                streamUrl = normalizeStreamUrl(parsed.url || parsed.streamUrl || parsed.link_m3u8 || parsed.link_embed || "");
+                fallbackUrl = normalizeStreamUrl(parsed.fallbackUrl || parsed.link_embed || "");
+            }
+        } else {
+            streamUrl = normalizeStreamUrl(raw);
         }
-    } catch (e) {}
 
-    var m3u8 = text.match(/https?:\\?\/\\?\/[^"'\\\s<>]+?\.m3u8[^"'\\\s<>]*/i);
-    if (m3u8) {
+        var streamType = detectStreamType(streamUrl);
         return JSON.stringify({
-            url: m3u8[0].replace(/\\\//g, "/").replace(/\\u0026/g, "&"),
-            isEmbed: false,
-            mimeType: "application/x-mpegURL",
-            headers: { "Referer": sourceUrl || KK_SITE + "/" }
+            url: streamUrl,
+            fallbackUrl: fallbackUrl,
+            streamType: streamType,
+            headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                "Referer": API_BASE + "/"
+            },
+            subtitles: []
+        });
+    } catch (e) {
+        return JSON.stringify({
+            url: "",
+            fallbackUrl: "",
+            streamType: "none",
+            headers: {
+                "User-Agent": "Mozilla/5.0",
+                "Referer": API_BASE + "/"
+            },
+            subtitles: []
         });
     }
-
-    var mp4 = text.match(/https?:\\?\/\\?\/[^"'\\\s<>]+?\.mp4[^"'\\\s<>]*/i);
-    if (mp4) {
-        return JSON.stringify({
-            url: mp4[0].replace(/\\\//g, "/").replace(/\\u0026/g, "&"),
-            isEmbed: false,
-            mimeType: "video/mp4",
-            headers: { "Referer": sourceUrl || KK_SITE + "/" }
-        });
-    }
-
-    var iframe = text.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-    if (iframe) {
-        return JSON.stringify({
-            url: iframe[1],
-            isEmbed: true,
-            headers: { "Referer": sourceUrl || KK_SITE + "/" }
-        });
-    }
-
-    return JSON.stringify({ url: "", isEmbed: false });
 }
 
-// Taxonomy parsers -------------------------------------------------------------
-
-function parseCategoriesResponse(raw) {
+function parseCategoriesResponse(apiResponseJson) {
     try {
-        var data = kkParseJson(raw);
-        var items = kkItems(data);
-        if (!items.length && data.data && data.data.items) items = data.data.items;
-        var result = [];
-        for (var i = 0; i < items.length; i++) {
-            result.push({ name: items[i].name || "", slug: items[i].slug || "" });
-        }
-        return JSON.stringify(result);
+        var response = JSON.parse(apiResponseJson || "{}");
+        var data = response.data || {};
+        var items = Array.isArray(data.items) ? data.items : (Array.isArray(response.items) ? response.items : (Array.isArray(response) ? response : []));
+        return JSON.stringify(items.map(function (i) {
+            return { name: i.name, slug: i.slug };
+        }));
     } catch (e) {
         return "[]";
     }
 }
 
-function parseCountriesResponse(raw) {
-    return parseCategoriesResponse(raw);
-}
-
-function parseYearsResponse(raw) {
+function parseCountriesResponse(apiResponseJson) {
     try {
-        var data = kkParseJson(raw);
-        var items = kkItems(data);
-        if (!items.length && data.data && data.data.items) items = data.data.items;
-        var result = [];
-        for (var i = 0; i < items.length; i++) {
-            var year = typeof items[i] === "object" ? (items[i].year || items[i].name || items[i].slug) : items[i];
-            if (year) result.push({ name: String(year), slug: String(year) });
-        }
-        return JSON.stringify(result);
+        var response = JSON.parse(apiResponseJson || "{}");
+        var data = response.data || {};
+        var items = Array.isArray(data.items) ? data.items : (Array.isArray(response.items) ? response.items : (Array.isArray(response) ? response : []));
+        return JSON.stringify(items.map(function (i) {
+            return { name: i.name, value: i.slug };
+        }));
     } catch (e) {
         return "[]";
     }
+}
+
+function parseYearsResponse(apiResponseJson) {
+    return "[]";
+}
+
+function getPosterUrl(path) {
+    if (!path) return "";
+    var cleanPath = String(path).trim();
+    if (cleanPath.indexOf("http://") === 0 || cleanPath.indexOf("https://") === 0) {
+        return cleanPath;
+    }
+    cleanPath = cleanPath.replace(/^\/+/, "");
+    return IMAGE_CDN_BASE + cleanPath;
 }
