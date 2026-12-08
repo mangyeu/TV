@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin: 123AV (https://123av.lol) — Bản hoàn chỉnh ES5 (Tối ưu Stream)
+// VAAPP Plugin: 123AV (https://123av.lol) — Bản hoàn chỉnh ES5 (Tối ưu HQ)
 // =============================================================================
 
 var BASE_URL = "https://123av.lol";
@@ -14,7 +14,7 @@ function getManifest() {
   return JSON.stringify({
     "id": "123av_lol",
     "name": "123AV",
-    "version": "1.0.9",
+    "version": "1.1.0",
     "baseUrl": BASE_URL,
     "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png",
     "isEnabled": true,
@@ -304,7 +304,7 @@ function parseMovieDetail(html) {
 }
 
 // =============================================================================
-// NHÓM 4: XỬ LÝ PHÁT VIDEO & TRÍCH XUẤT STREAM (ES5 - TỐI ƯU)
+// NHÓM 4: XỬ LÝ PHÁT VIDEO & TRÍCH XUẤT STREAM (ES5 - ƯU TIÊN CHẤT LƯỢNG CAO)
 // =============================================================================
 
 function isAdUrl(url) {
@@ -379,6 +379,14 @@ function buildPlaybackHeaders(refererUrl, originUrl) {
   };
 }
 
+function safeDecodeUriComponent(str) {
+  try {
+    return decodeURIComponent(str);
+  } catch (e) {
+    return str;
+  }
+}
+
 function resolveStreamUrl(rawUrl, refererUrl) {
   if (!rawUrl) return "";
   var cleaned = String(rawUrl)
@@ -388,6 +396,10 @@ function resolveStreamUrl(rawUrl, refererUrl) {
     .replace(/&amp;/g, "&")
     .replace(/^["']+|["']+$/g, "")
     .trim();
+
+  if (cleaned.indexOf("http%3A") === 0 || cleaned.indexOf("https%3A") === 0) {
+    cleaned = safeDecodeUriComponent(cleaned);
+  }
 
   if (cleaned.indexOf("//") === 0) {
     cleaned = "https:" + cleaned;
@@ -502,6 +514,16 @@ function expandPackedScripts(html) {
     });
 }
 
+function detectQualityLabel(url) {
+  var lower = String(url || "").toLowerCase();
+  if (lower.indexOf("2160") !== -1 || lower.indexOf("4k") !== -1) return "4K";
+  if (lower.indexOf("1080") !== -1) return "1080p";
+  if (lower.indexOf("720") !== -1) return "720p";
+  if (lower.indexOf("480") !== -1) return "480p";
+  if (lower.indexOf("master") !== -1 || lower.indexOf("playlist") !== -1) return "AUTO/HD";
+  return "HD";
+}
+
 function scoreMediaCandidate(url) {
   var lower = String(url || "").toLowerCase();
   var score = 0;
@@ -511,27 +533,31 @@ function scoreMediaCandidate(url) {
     lower.indexOf("playlist.m3u8") !== -1 ||
     lower.indexOf("index.m3u8") !== -1
   ) {
-    score += 130;
+    score += 140;
   } else if (lower.indexOf("master") !== -1 || lower.indexOf("playlist") !== -1) {
-    score += 95;
+    score += 105;
   }
 
   if (lower.indexOf("2160") !== -1 || lower.indexOf("4k") !== -1) {
-    score += 110;
+    score += 120;
   } else if (lower.indexOf("1080") !== -1) {
-    score += 95;
+    score += 100;
   } else if (lower.indexOf("720") !== -1) {
-    score += 75;
+    score += 80;
   } else if (lower.indexOf("480") !== -1) {
-    score += 35;
+    score += 40;
   } else if (lower.indexOf("360") !== -1 || lower.indexOf("240") !== -1) {
     score += 10;
   }
 
   if (lower.indexOf(".m3u8") !== -1) {
-    score += 20;
+    score += 25;
   } else if (lower.indexOf(".mp4") !== -1) {
-    score += 15;
+    score += 20;
+  }
+
+  if (/\.ts(?:$|\?)/i.test(lower) || /\.m4s(?:$|\?)/i.test(lower)) {
+    score -= 90;
   }
 
   if (
@@ -542,19 +568,19 @@ function scoreMediaCandidate(url) {
     lower.indexOf(".jpg") !== -1 ||
     lower.indexOf(".png") !== -1
   ) {
-    score -= 120;
+    score -= 140;
   }
 
   return score;
 }
 
-function findMediaByExt(sourceText, extPattern, refererUrl) {
+function collectMediaCandidates(sourceText, extPattern, refererUrl) {
   var patterns = [
     new RegExp('(?:file|source|src|url|hls|mp4|stream|link|data-src|data-url)\\s*[:=]\\s*["\']([^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi"),
     new RegExp('["\']((?:https?:\\/\\/|\\/\\/|\\/)[^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi")
   ];
 
-  var candidates = [];
+  var list = [];
   var seen = {};
 
   for (var p = 0; p < patterns.length; p++) {
@@ -565,25 +591,25 @@ function findMediaByExt(sourceText, extPattern, refererUrl) {
       var resolved = resolveStreamUrl(match[1], refererUrl);
       if (resolved && !seen[resolved]) {
         seen[resolved] = true;
-        candidates.push(resolved);
+        list.push({
+          url: resolved,
+          quality: detectQualityLabel(resolved),
+          score: scoreMediaCandidate(resolved)
+        });
       }
     }
   }
 
-  if (candidates.length === 0) return "";
+  list.sort(function (a, b) {
+    return b.score - a.score;
+  });
 
-  var bestUrl = candidates[0];
-  var bestScore = scoreMediaCandidate(candidates[0]);
+  return list;
+}
 
-  for (var i = 1; i < candidates.length; i++) {
-    var curScore = scoreMediaCandidate(candidates[i]);
-    if (curScore > bestScore) {
-      bestScore = curScore;
-      bestUrl = candidates[i];
-    }
-  }
-
-  return bestUrl;
+function findMediaByExt(sourceText, extPattern, refererUrl) {
+  var candidates = collectMediaCandidates(sourceText, extPattern, refererUrl);
+  return candidates.length > 0 ? candidates[0].url : "";
 }
 
 function findBestIframeUrl(html, refererUrl) {
@@ -712,10 +738,12 @@ function extractStreamFromPlayerHtml(html, refererUrl, allowEmbedFallback, pkVal
     }
   }
 
-  var m3u8Url = findMediaByExt(searchableHtml, "\\.m3u8", cleanReferer);
-  if (m3u8Url) {
+  var hlsCandidates = collectMediaCandidates(searchableHtml, "\\.m3u8", cleanReferer);
+  if (hlsCandidates.length > 0) {
     return JSON.stringify({
-      url: m3u8Url,
+      url: hlsCandidates[0].url,
+      quality: hlsCandidates[0].quality,
+      candidates: hlsCandidates,
       isEmbed: false,
       mimeType: "application/x-mpegURL",
       headers: headers,
@@ -723,10 +751,12 @@ function extractStreamFromPlayerHtml(html, refererUrl, allowEmbedFallback, pkVal
     });
   }
 
-  var mp4Url = findMediaByExt(searchableHtml, "\\.mp4", cleanReferer);
-  if (mp4Url) {
+  var mp4Candidates = collectMediaCandidates(searchableHtml, "\\.mp4", cleanReferer);
+  if (mp4Candidates.length > 0) {
     return JSON.stringify({
-      url: mp4Url,
+      url: mp4Candidates[0].url,
+      quality: mp4Candidates[0].quality,
+      candidates: mp4Candidates,
       isEmbed: false,
       mimeType: "video/mp4",
       headers: headers,
