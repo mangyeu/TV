@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin - Phimbet.top (Complete Updated Version)
+// VAAPP Plugin - Phimbet.top (Complete Updated Version - Embed & Stream Ready)
 // =============================================================================
 
 var BASE_URL = "https://phimbet.top";
@@ -28,7 +28,7 @@ var _PATTERNS = {
     ratingId: /id=["']average["'][^>]*>([\d.]+)</i,
     ratingJson: /"ratingValue"\s*:\s*["']?([\d.]+)["']?/i,
     episodesUl: /<ul[^>]*id=["']list_episodes["'][^>]*>([\s\S]*?)<\/ul>/i,
-    serverDiv: /<div[^>]*id=["']list-server["'][^>]*>([\s\S]*?)<\/div>/i,
+    serverDiv: /<div[^>]*id=["']list-server["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/i,
     serverBtn: /<span[^>]*data-index=["']?(\d+)["']?[^>]*>([\s\S]*?)<\/span>/gi,
     anchor: /<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
 
@@ -46,8 +46,8 @@ var _PATTERNS = {
     embedPatterns: [
         /"embedUrl"\s*[:=]\s*["']([^"']+)["']/gi,
         /<iframe[^>]*\b(?:src|data-src|data-url|data-lazy-src)=["']([^"']+)["']/gi,
-        /(https?:\/\/[^\s"'<>\\]*(?:\/embed\/|\/v\/|\/e\/|\/player\/|playhydrax\.com)[^\s"'<>\\]*)/gi,
-        /(\/(?:embed|v|e|player)\/[^\s"'<>\\]+)/gi
+        /(https?:\/\/[^\s"'<>\\]*(?:\/embed\/|\/v\/|\/e\/|\/player\/|playhydrax\.com)[A-Za-z0-9+/=_%&?./-]*)/gi,
+        /(\/(?:embed|v|e|player)\/[A-Za-z0-9+/=_%&?./-]+)/gi
     ],
     packer: /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[dr]\s*\)\s*\{[\s\S]*?\}\s*\(\s*(['"])([\s\S]*?)\1\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(['"])([\s\S]*?)\6\.split\s*\(\s*(['"])(.*?)\7\s*\)/gi,
     base64Token: /(?:atob\s*\(\s*["']([A-Za-z0-9+/=]{20,})["']\s*\)|["']([A-Za-z0-9+/=]{28,})["'])/g
@@ -61,7 +61,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "phimbet_top",
         "name": "Phimbet.top",
-        "version": "1.0.9",
+        "version": "1.1.1",
         "baseUrl": BASE_URL,
         "iconUrl": BASE_URL + "/Theme/images/logo.png?v=2",
         "isEnabled": true,
@@ -414,8 +414,8 @@ function _extractEmbedUrl(html) {
     if (!candidates.length) return "";
 
     candidates.sort(function (a, b) {
-        var sa = /(?:playhydrax|embed|player|\/v\/|\/e\/)/i.test(a) ? 0 : 1;
-        var sb = /(?:playhydrax|embed|player|\/v\/|\/e\/)/i.test(b) ? 0 : 1;
+        var sa = /(?:playhydrax|\/embed\/|player|\/v\/|\/e\/)/i.test(a) ? 0 : 1;
+        var sb = /(?:playhydrax|\/embed\/|player|\/v\/|\/e\/)/i.test(b) ? 0 : 1;
         return sa - sb;
     });
 
@@ -695,19 +695,11 @@ function _resolveStreamFromHtml(html, sourceUrl) {
     }
 
     var embedUrl = _extractEmbedUrl(html);
-    if (embedUrl) {
+    if (embedUrl && embedUrl !== cleanSourceUrl) {
         var embedResult = _buildStreamResult(embedUrl, cleanSourceUrl, true, subtitles);
         if (embedResult && embedResult.url) {
             embedResult.serverIndex = serverIndex;
             return embedResult;
-        }
-    }
-
-    if (cleanSourceUrl && /^https?:\/\//i.test(cleanSourceUrl) && cleanSourceUrl !== BASE_URL && cleanSourceUrl !== (BASE_URL + "/")) {
-        var fallbackEmbed = _buildStreamResult(cleanSourceUrl, cleanSourceUrl, true, subtitles);
-        if (fallbackEmbed) {
-            fallbackEmbed.serverIndex = serverIndex;
-            return fallbackEmbed;
         }
     }
 
