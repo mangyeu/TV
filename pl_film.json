@@ -20,7 +20,7 @@
         {
             "id": "phimbet_top",
             "name": "Phimbet.top",
-            "version": "1.0.7",
+            "version": "1.0.8",
             "baseUrl": "https://phimbet.top",
             "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/plugin_film/demoo.js",
             "iconUrl": "https://phimbet.top/Theme/images/logo.png?cache=true"
