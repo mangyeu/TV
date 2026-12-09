@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin: nJAVTV (https://njavtv.com) — Bản hoàn chỉnh ES5
+// VAAPP Plugin: nJAVTV (https://njavtv.com) — Bản sửa Poster & Stream ES5
 // =============================================================================
 
 var BASE_URL = "https://njavtv.com";
@@ -7,7 +7,7 @@ var DEFAULT_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
 var DEFAULT_EMBED_REGEX = "['\"](https?:\\/\\/[^\\s'\"]+(?:master|index|playlist|1080p?|720p?)[^\\s'\"]*\\.m3u8[^'\"]*|https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]";
 
 // =============================================================================
-// NHÓM 1: CẤU HÌNH (Config & Metadata)
+// NHÓM 1: CẤU HÌNH
 // =============================================================================
 
 function getManifest() {
@@ -99,7 +99,7 @@ function getUrlCountries() { return ""; }
 function getUrlYears() { return ""; }
 
 // =============================================================================
-// HÀM HỖ TRỢ PARSE
+// HÀM HỖ TRỢ PARSE & TÁCH KHỐI HTML
 // =============================================================================
 
 function decodeHtmlEntities(str) {
@@ -119,6 +119,56 @@ function decodeHtmlEntities(str) {
     .trim();
 }
 
+function extractBalancedDivs(html, classToken) {
+  var src = String(html || "");
+  var blocks = [];
+  var lowerSrc = src.toLowerCase();
+  var searchPos = 0;
+
+  while (searchPos < src.length) {
+    var divStart = lowerSrc.indexOf("<div", searchPos);
+    if (divStart === -1) break;
+
+    var openTagEnd = src.indexOf(">", divStart);
+    if (openTagEnd === -1) break;
+
+    var openTag = src.slice(divStart, openTagEnd + 1);
+    var classMatch = openTag.match(/\bclass=["']([^"']*)["']/i);
+    var clsList = classMatch ? (" " + classMatch[1].toLowerCase() + " ") : "";
+
+    if (clsList.indexOf(" " + classToken.toLowerCase() + " ") !== -1) {
+      var depth = 1;
+      var cursor = openTagEnd + 1;
+
+      while (cursor < src.length && depth > 0) {
+        var nextOpen = lowerSrc.indexOf("<div", cursor);
+        var nextClose = lowerSrc.indexOf("</div", cursor);
+
+        if (nextClose === -1) {
+          cursor = src.length;
+          break;
+        }
+
+        if (nextOpen !== -1 && nextOpen < nextClose) {
+          depth++;
+          cursor = nextOpen + 4;
+        } else {
+          depth--;
+          var closeEnd = src.indexOf(">", nextClose);
+          cursor = closeEnd !== -1 ? (closeEnd + 1) : (nextClose + 6);
+        }
+      }
+
+      blocks.push(src.slice(divStart, cursor));
+      searchPos = cursor;
+    } else {
+      searchPos = openTagEnd + 1;
+    }
+  }
+
+  return blocks;
+}
+
 // =============================================================================
 // NHÓM 3: PARSER DANH SÁCH & CHI TIẾT
 // =============================================================================
@@ -127,33 +177,31 @@ function parseListResponse(html) {
   try {
     var items = [];
     var seen = {};
+    var cards = extractBalancedDivs(html, "box-item");
 
-    // Khớp các thẻ box-item từ cấu trúc đã thấy ở HTML phân tích, có dự phòng cho <article>
-    var cardRegex = /<div[^>]*class="[^"]*\bbox-item\b[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/gi;
-    var cardMatch;
-
-    while ((cardMatch = cardRegex.exec(html)) !== null) {
-      var cardHtml = cardMatch[1];
-      var linkMatch = cardHtml.match(/href="(?:https?:\/\/[^\/]+)?(?:\/[a-z]{2})?\/xvideos\/([^\/"?#]+)\/?"/i);
+    for (var i = 0; i < cards.length; i++) {
+      var cardHtml = cards[i];
+      var linkMatch = cardHtml.match(/href=["'](?:https?:\/\/[^\/"']+)?(?:\/[a-z]{2})?\/(?:xvideos|vv)\/([^\/"'?#]+)\/?["']/i);
       if (!linkMatch) continue;
 
       var id = linkMatch[1];
       if (seen[id]) continue;
       seen[id] = true;
 
-      var imgMatch = cardHtml.match(/\bdata-src="([^"]+)"/i) ||
-        cardHtml.match(/<img[^>]*\bsrc="(?!data:image)([^"]+)"/i);
+      var imgMatch = cardHtml.match(/\bdata-src=["']([^"']+)["']/i) ||
+        cardHtml.match(/\bdata-poster=["']([^"']+)["']/i) ||
+        cardHtml.match(/<img[^>]*\bsrc=["'](?!data:image)([^"']+)["']/i);
       var posterUrl = imgMatch ? resolveStreamUrl(imgMatch[1], BASE_URL + "/") : "";
 
       var previewMatch = cardHtml.match(/Preview\(\s*['"]([^'"]+\.mp4[^'"]*)['"]\s*\)/i);
       var previewUrl = previewMatch ? resolveStreamUrl(previewMatch[1], BASE_URL + "/") : "";
 
-      var titleMatch = cardHtml.match(/class="[^"]*\bdetail\b[^"]*"[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/i) ||
-        cardHtml.match(/\balt="([^"]+)"/i) ||
-        cardHtml.match(/\btitle="([^"]+)"/i);
+      var titleMatch = cardHtml.match(/class=["'][^"']*\bdetail\b[^"']*["'][^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/i) ||
+        cardHtml.match(/\balt=["']([^"']+)["']/i) ||
+        cardHtml.match(/\btitle=["']([^"']+)["']/i);
       var title = titleMatch ? decodeHtmlEntities(titleMatch[1]) : id.toUpperCase();
 
-      var durMatch = cardHtml.match(/<div[^>]*class="[^"]*\bduration\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+      var durMatch = cardHtml.match(/<div[^>]*class=["'][^"']*\bduration\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
       var duration = durMatch ? decodeHtmlEntities(durMatch[1]) : "";
 
       items.push({
@@ -168,8 +216,8 @@ function parseListResponse(html) {
     }
 
     var currentPage = 1;
-    var currentMatch = html.match(/aria-current="page"[^>]*>(\d+)</i) ||
-      html.match(/class="[^"]*\b(?:page-link\s+active|current|active)\b[^"]*"[^>]*>\s*(\d+)\s*</i);
+    var currentMatch = html.match(/aria-current=["']page["'][^>]*>(\d+)</i) ||
+      html.match(/class=["'][^"']*\b(?:page-link\s+active|current|active)\b[^"']*["'][^>]*>\s*(\d+)\s*</i);
     if (currentMatch) {
       currentPage = parseInt(currentMatch[1], 10) || 1;
     }
@@ -183,7 +231,7 @@ function parseListResponse(html) {
     }
 
     if (
-      (/rel="next"/i.test(html) || /class="[^"]*next[^"]*"[^>]*href=/i.test(html)) &&
+      (/rel=["']next["']/i.test(html) || /class=["'][^"']*next[^"']*["'][^>]*href=/i.test(html)) &&
       totalPages <= currentPage &&
       items.length > 0
     ) {
@@ -236,25 +284,25 @@ function parseMovieDetail(html) {
   try {
     var ld = extractJsonLdVideo(html);
 
-    var canonMatch = html.match(/<link[^>]*rel="canonical"[^>]*href="[^"]*\/xvideos\/([^\/"?#]+)\/?"/i);
+    var canonMatch = html.match(/<link[^>]*rel=["']canonical["'][^>]*href=["'][^"']*\/xvideos\/([^\/"'?#]+)\/?["']/i);
     var id = canonMatch ? canonMatch[1] : "";
     if (!id && ld && ld.url) {
-      var ldIdMatch = String(ld.url).match(/\/xvideos\/([^\/"?#]+)\/?"?/i);
+      var ldIdMatch = String(ld.url).match(/\/xvideos\/([^\/"'?#]+)\/?/i);
       if (ldIdMatch) id = ldIdMatch[1];
     }
 
     var h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
     var title = h1Match ? decodeHtmlEntities(h1Match[1]) : (ld && ld.name ? decodeHtmlEntities(ld.name) : id.toUpperCase());
 
-    var posterMatch = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]+)"/i) ||
-      html.match(/<div[^>]*id="player"[^>]*data-poster="([^"]+)"/i);
+    var posterMatch = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i) ||
+      html.match(/<div[^>]*id=["']player["'][^>]*data-poster=["']([^"']+)["']/i);
     var posterUrl = posterMatch ? resolveStreamUrl(posterMatch[1], BASE_URL + "/") : "";
     if (!posterUrl && ld && ld.thumbnailUrl) {
       var thumb = Array.isArray(ld.thumbnailUrl) ? ld.thumbnailUrl[0] : ld.thumbnailUrl;
       posterUrl = resolveStreamUrl(thumb, BASE_URL + "/");
     }
 
-    var descMatch = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/i);
+    var descMatch = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i);
     var description = descMatch ? decodeHtmlEntities(descMatch[1]) : (ld && ld.description ? decodeHtmlEntities(ld.description) : "");
 
     var durationMatch = html.match(/<span>Runtime:<\/span>\s*<span>([^<]+)<\/span>/i);
@@ -303,7 +351,6 @@ function parseMovieDetail(html) {
       }
     }
 
-    // Trong HTML phân tích, embedUrl có dạng /vv/<slug>?poster=... hoặc player động
     var embedUrl = findBestIframeUrl(html, BASE_URL + "/");
     if (!embedUrl && ld && ld.embedUrl) {
       embedUrl = resolveStreamUrl(ld.embedUrl, BASE_URL + "/");
@@ -365,7 +412,6 @@ function isAdUrl(url) {
     return true;
   }
 
-  // Các domain quảng cáo, widget, pixel & tracker đã xuất hiện trong log mạng trước đó
   var adPatterns = [
     "rmhfrtnd.com",
     "stripchats.io",
@@ -436,39 +482,6 @@ function resolveStreamUrl(rawUrl, refererUrl) {
     return "";
   }
   return cleaned;
-}
-
-function decodeBase64Es5(input) {
-  try {
-    if (!input) return "";
-    var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
-    var str = String(input).replace(/[^A-Za-z0-9\+\/\=]/g, "");
-    if (str.length < 4) return "";
-
-    var output = "";
-    var i = 0;
-    while (i < str.length) {
-      var enc1 = chars.indexOf(str.charAt(i++));
-      var enc2 = chars.indexOf(str.charAt(i++));
-      var enc3 = chars.indexOf(str.charAt(i++));
-      var enc4 = chars.indexOf(str.charAt(i++));
-
-      var chr1 = (enc1 << 2) | (enc2 >> 4);
-      var chr2 = ((enc2 & 15) << 4) | (enc3 >> 2);
-      var chr3 = ((enc3 & 3) << 6) | enc4;
-
-      output += String.fromCharCode(chr1);
-      if (enc3 !== 64 && enc3 !== -1) {
-        output += String.fromCharCode(chr2);
-      }
-      if (enc4 !== 64 && enc4 !== -1) {
-        output += String.fromCharCode(chr3);
-      }
-    }
-    return output;
-  } catch (e) {
-    return "";
-  }
 }
 
 function unpackDeanEdwards(packedStr) {
@@ -559,7 +572,6 @@ function scoreMediaCandidate(url) {
     score += 10;
   }
 
-  // Tránh nhận nhầm video preview ngắn của các thẻ gợi ý
   if (lower.indexOf("/preview/") !== -1 || lower.indexOf("preview.mp4") !== -1 || lower.indexOf("sample") !== -1) {
     score -= 120;
   }
@@ -607,7 +619,6 @@ function findMediaByExt(sourceText, extPattern, refererUrl) {
 function findBestIframeUrl(html, refererUrl) {
   var src = String(html || "");
 
-  // Ưu tiên route embed dạng /vv/<slug> nếu có
   var vvMatch = src.match(/(?:https?:\/\/[^\/"'<>\s]+)?\/vv\/[A-Za-z0-9_-]+(?:\?[^"'<>\s]+)?/i);
   if (vvMatch) {
     var vvResolved = resolveStreamUrl(vvMatch[0], refererUrl || (BASE_URL + "/"));
@@ -639,7 +650,6 @@ function extractStreamFromPlayerHtml(html, refererUrl, allowEmbedFallback) {
 
   var searchableHtml = expandPackedScripts(html || "");
 
-  // Bắt biến vod_url nếu trang có khai báo kiểu `let vod_url = "...";`
   var vodVarMatch = searchableHtml.match(/\b(?:var|let|const)\s+vod_url\s*=\s*["']([^"']+)["']/i);
   if (vodVarMatch) {
     searchableHtml += '\n"vod_url":"' + vodVarMatch[1] + '"\n';
@@ -804,7 +814,7 @@ function parseCategoriesResponse(html) {
   try {
     var list = [];
     var seen = {};
-    var regex = /href="(?:https?:\/\/[^\/]+)?(?:\/[a-z]{2})?\/genre\/([^\/"?#]+)\/?"[^>]*>([^<]+)</gi;
+    var regex = /href=["'](?:https?:\/\/[^\/"']+)?(?:\/[a-z]{2})?\/genre\/([^\/"'?#]+)\/?["'][^>]*>([^<]+)</gi;
     var match;
     while ((match = regex.exec(html)) !== null) {
       var slug = "genre/" + match[1];
