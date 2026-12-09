@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin - Phimbet.top (All Streams Updated - Full)
+// VAAPP Plugin - Phimbet.top (Complete Updated Version)
 // =============================================================================
 
 var BASE_URL = "https://phimbet.top";
@@ -34,7 +34,7 @@ var _PATTERNS = {
 
     staticAsset: /\.(?:jpg|jpeg|png|gif|webp|svg|ico|css|js|woff2?|ttf|eot|map)(?:\?|$)/i,
     streamExt: /\.(?:m3u8|mpd|mp4|m4s|webm|flv|ts)(?:\?|$)|\/(?:playlist|master|manifest)\.m3u8|\/manifest\.mpd/i,
-    streamPathHint: /(?:\/(?:hls|dash|stream|manifest|playlist|video)\b|[?&](?:m3u8|mpd|manifest)=)/i,
+    streamPathHint: /(?:\/(?:hls|dash|stream|playlist)\/(?:[^\s"'<>]+))/i,
     adOrNoise: /(?:doubleclick|googlesyndication|googletagmanager|facebook\.com|histats|cnzz|popads|exoclick|juicyads|analytics|pixel)/i,
     streamKv: /(?:^|[,{\s;"'])(?:file|src|url|hls|hlsUrl|hls_url|stream|streamUrl|source|sources|videoUrl|video_url|m3u8|mp4)\s*[:=]\s*["']?((?:https?:\/\/|\/)[^"'`\s<>\\]+)["']?/gi,
     streamAbs: /(https?:\/\/[^\s"'<>\\]+\.(?:m3u8|mpd|mp4|m4s|webm|flv)(?:\?[^\s"'<>\\]*)?)/gi,
@@ -61,7 +61,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "phimbet_top",
         "name": "Phimbet.top",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "baseUrl": BASE_URL,
         "iconUrl": BASE_URL + "/Theme/images/logo.png?v=2",
         "isEnabled": true,
@@ -299,17 +299,20 @@ function _normalizeMediaBlob(raw) {
     return text;
 }
 
-function _isLikelyStreamUrl(url) {
-    if (!url) return false;
-    var lower = String(url).toLowerCase();
-    if (_PATTERNS.staticAsset.test(lower)) return false;
-    if (_PATTERNS.streamExt.test(lower)) return true;
-    return _PATTERNS.streamPathHint.test(lower);
-}
-
 function _isAdOrNoiseUrl(url) {
     if (!url) return true;
     return _PATTERNS.adOrNoise.test(String(url));
+}
+
+function _isLikelyStreamUrl(url) {
+    if (!url) return false;
+    var clean = String(url).trim();
+    var lower = clean.toLowerCase();
+    if (_PATTERNS.staticAsset.test(lower)) return false;
+    if (_isAdOrNoiseUrl(lower)) return false;
+    if (_PATTERNS.streamExt.test(lower)) return true;
+    if (/\.html?(?:\?|$)/i.test(lower)) return false;
+    return _PATTERNS.streamPathHint.test(lower);
 }
 
 function _detectMimeType(url) {
@@ -340,7 +343,7 @@ function _extractDirectStreamUrl(html) {
     _PATTERNS.streamKv.lastIndex = 0;
     while ((m = _PATTERNS.streamKv.exec(blob)) !== null) {
         var c1 = _absUrl(_decodeHtml(m[1] || ""));
-        if (c1 && !_isAdOrNoiseUrl(c1) && _isLikelyStreamUrl(c1) && candidates.indexOf(c1) === -1) {
+        if (c1 && _isLikelyStreamUrl(c1) && candidates.indexOf(c1) === -1) {
             candidates.push(c1);
         }
     }
@@ -351,7 +354,7 @@ function _extractDirectStreamUrl(html) {
         re.lastIndex = 0;
         while ((m = re.exec(blob)) !== null) {
             var c2 = _absUrl(_decodeHtml(m[1] || m[0] || ""));
-            if (c2 && !_isAdOrNoiseUrl(c2) && _isLikelyStreamUrl(c2) && candidates.indexOf(c2) === -1) {
+            if (c2 && _isLikelyStreamUrl(c2) && candidates.indexOf(c2) === -1) {
                 candidates.push(c2);
             }
         }
@@ -422,9 +425,13 @@ function _extractEmbedUrl(html) {
 function _resolveEmbedHeaders(targetUrl, sourceUrl, isEmbed) {
     var targetOrigin = _extractOrigin(targetUrl);
     var sourceOrigin = sourceUrl ? _extractOrigin(sourceUrl) : BASE_URL;
+    var srcStr = String(sourceUrl || "");
+    var tgtStr = String(targetUrl || "");
+
     var isHydrax = /playhydrax\.com/i.test(targetOrigin)
         || /playhydrax\.com/i.test(sourceOrigin)
-        || /playhydrax\.com/i.test(String(sourceUrl || ""));
+        || /playhydrax\.com/i.test(srcStr)
+        || /playhydrax\.com/i.test(tgtStr);
 
     if (isHydrax) {
         return {
@@ -437,14 +444,18 @@ function _resolveEmbedHeaders(targetUrl, sourceUrl, isEmbed) {
     if (isEmbed) {
         return {
             "User-Agent": DEFAULT_UA,
-            "Referer": sourceUrl || (BASE_URL + "/"),
-            "Origin": sourceOrigin
+            "Referer": srcStr || (BASE_URL + "/"),
+            "Origin": sourceOrigin || BASE_URL
         };
     }
 
+    var refUrl = (srcStr && sourceOrigin !== BASE_URL)
+        ? (srcStr.indexOf("http") === 0 ? srcStr : (sourceOrigin + "/"))
+        : (BASE_URL + "/");
+
     return {
         "User-Agent": DEFAULT_UA,
-        "Referer": sourceUrl ? (sourceOrigin + "/") : (BASE_URL + "/"),
+        "Referer": refUrl,
         "Origin": sourceOrigin || BASE_URL
     };
 }
@@ -675,17 +686,29 @@ function _resolveStreamFromHtml(html, sourceUrl) {
     var subtitles = _extractSubtitles(html);
 
     var directUrl = _extractDirectStreamUrl(html);
-    var directResult = _buildStreamResult(directUrl, cleanSourceUrl, false, subtitles);
-    if (directResult) {
-        directResult.serverIndex = serverIndex;
-        return directResult;
+    if (directUrl) {
+        var directResult = _buildStreamResult(directUrl, cleanSourceUrl, false, subtitles);
+        if (directResult && directResult.url) {
+            directResult.serverIndex = serverIndex;
+            return directResult;
+        }
     }
 
     var embedUrl = _extractEmbedUrl(html);
-    var embedResult = _buildStreamResult(embedUrl, cleanSourceUrl, true, subtitles);
-    if (embedResult) {
-        embedResult.serverIndex = serverIndex;
-        return embedResult;
+    if (embedUrl) {
+        var embedResult = _buildStreamResult(embedUrl, cleanSourceUrl, true, subtitles);
+        if (embedResult && embedResult.url) {
+            embedResult.serverIndex = serverIndex;
+            return embedResult;
+        }
+    }
+
+    if (cleanSourceUrl && /^https?:\/\//i.test(cleanSourceUrl) && cleanSourceUrl !== BASE_URL && cleanSourceUrl !== (BASE_URL + "/")) {
+        var fallbackEmbed = _buildStreamResult(cleanSourceUrl, cleanSourceUrl, true, subtitles);
+        if (fallbackEmbed) {
+            fallbackEmbed.serverIndex = serverIndex;
+            return fallbackEmbed;
+        }
     }
 
     var fallbackHeaders = _resolveEmbedHeaders(cleanSourceUrl || BASE_URL, cleanSourceUrl, false);
