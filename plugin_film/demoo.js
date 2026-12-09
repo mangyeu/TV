@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin - Phimbet.top (Complete Updated Version - Embed & Stream Ready)
+// VAAPP Plugin - Phimbet.top (Updated from Player HTML)
 // =============================================================================
 
 var BASE_URL = "https://phimbet.top";
@@ -18,8 +18,10 @@ var _PATTERNS = {
     pageLink: /trang-(\d+)\.html/gi,
 
     canonical: /<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i,
-    varSlug: /var\s+Slug\s*=\s*['"]([^'"]+)['"]/i,
-    varName: /var\s+Name\s*=\s*['"]([^'"]+)['"]/i,
+    varSlug: /\bSlug\s*=\s*['"]([^'"]+)['"]/i,
+    varName: /\bName\s*=\s*['"]([^'"]+)['"]/i,
+    varEpisodeId: /\bEpisodeID\s*=\s*['"]([^'"]+)['"]/i,
+    varMovieId: /\bMovieID\s*=\s*['"]([^'"]+)['"]/i,
     h1: /<h1[^>]*>([\s\S]*?)<\/h1>/i,
     ogImage: /(?:property=["']og:image["'][^>]*content=["']([^"']+)["']|content=["']([^"']+)["'][^>]*property=["']og:image["'])/i,
     playerPoster: /<div[^>]*id=["']player["'][^>]*>[\s\S]*?<img[^>]*src=["']([^"']+)["']/i,
@@ -44,7 +46,7 @@ var _PATTERNS = {
     subLabel: /["']?(?:label|name|language|lang|srclang)["']?\s*[:=]\s*["']([^"']+)["']/i,
 
     embedPatterns: [
-        /"embedUrl"\s*[:=]\s*["']([^"']+)["']/gi,
+        /["']?embedUrl["']?\s*[:=]\s*["']([^"']+)["']/gi,
         /<iframe[^>]*\b(?:src|data-src|data-url|data-lazy-src)=["']([^"']+)["']/gi,
         /(https?:\/\/[^\s"'<>\\]*(?:\/embed\/|\/v\/|\/e\/|\/player\/|playhydrax\.com)[A-Za-z0-9+/=_%&?./-]*)/gi,
         /(\/(?:embed|v|e|player)\/[A-Za-z0-9+/=_%&?./-]+)/gi
@@ -61,7 +63,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "phimbet_top",
         "name": "Phimbet.top",
-        "version": "1.1.1",
+        "version": "1.1.2",
         "baseUrl": BASE_URL,
         "iconUrl": BASE_URL + "/Theme/images/logo.png?v=2",
         "isEnabled": true,
@@ -512,8 +514,10 @@ function _parseEpisodesFromHtml(html, pageUrl) {
     }
 
     if (!episodes.length && pageUrl) {
+        var epIdMatch = html.match(_PATTERNS.varEpisodeId);
+        var epId = epIdMatch ? (pageUrl + "#ep=" + epIdMatch[1]) : pageUrl;
         episodes.push({
-            id: pageUrl,
+            id: epId,
             name: "Xem ngay",
             slug: pageUrl.replace(/^https?:\/\/[^/]+\//, "").replace(/\.html$/i, "")
         });
