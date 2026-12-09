@@ -1,9 +1,10 @@
 // =============================================================================
-// VAAPP Plugin - Phimbet.top (All Streams Updated)
+// VAAPP Plugin - Phimbet.top (All Streams Updated - Full)
 // =============================================================================
 
 var BASE_URL = "https://phimbet.top";
 var HYDRAX_URL = "https://playhydrax.com";
+var DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
 var _PATTERNS = {
     itemBlock: /<li[^>]*class="[^"]*film-item[^"]*"[^>]*>([\s\S]*?)<\/li>/gi,
@@ -27,20 +28,27 @@ var _PATTERNS = {
     ratingId: /id=["']average["'][^>]*>([\d.]+)</i,
     ratingJson: /"ratingValue"\s*:\s*["']?([\d.]+)["']?/i,
     episodesUl: /<ul[^>]*id=["']list_episodes["'][^>]*>([\s\S]*?)<\/ul>/i,
-    serverDiv: /<div[^>]*id=["']list-server["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/i,
+    serverDiv: /<div[^>]*id=["']list-server["'][^>]*>([\s\S]*?)<\/div>/i,
     serverBtn: /<span[^>]*data-index=["']?(\d+)["']?[^>]*>([\s\S]*?)<\/span>/gi,
     anchor: /<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
 
     staticAsset: /\.(?:jpg|jpeg|png|gif|webp|svg|ico|css|js|woff2?|ttf|eot|map)(?:\?|$)/i,
     streamExt: /\.(?:m3u8|mpd|mp4|m4s|webm|flv|ts)(?:\?|$)|\/(?:playlist|master|manifest)\.m3u8|\/manifest\.mpd/i,
-    streamConfig: /["']?(?:file|src|url|hls|hlsUrl|stream|streamUrl|source|sources|videoUrl|m3u8|mp4)["']?\s*[:=]\s*\[?\s*\{?\s*["']?(?:file|src|url)?["']?\s*[:=]?\s*["'](https?:\/\/[^"'\s<>\\]+|\/[^"'\s<>\\]+\.(?:m3u8|mpd|mp4|m4s|webm)(?:\?[^"'\s<>\\]*)?)["']/gi,
+    streamPathHint: /(?:\/(?:hls|dash|stream|manifest|playlist|video)\b|[?&](?:m3u8|mpd|manifest)=)/i,
+    adOrNoise: /(?:doubleclick|googlesyndication|googletagmanager|facebook\.com|histats|cnzz|popads|exoclick|juicyads|analytics|pixel)/i,
+    streamKv: /(?:^|[,{\s;"'])(?:file|src|url|hls|hlsUrl|hls_url|stream|streamUrl|source|sources|videoUrl|video_url|m3u8|mp4)\s*[:=]\s*["']?((?:https?:\/\/|\/)[^"'`\s<>\\]+)["']?/gi,
     streamAbs: /(https?:\/\/[^\s"'<>\\]+\.(?:m3u8|mpd|mp4|m4s|webm|flv)(?:\?[^\s"'<>\\]*)?)/gi,
     streamRel: /(\/[^\s"'<>\\]+\.(?:m3u8|mpd|mp4|m4s|webm)(?:\?[^\s"'<>\\]*)?)/gi,
 
     subtitle: /(?:["']?(?:file|src|url|track)["']?\s*[:=]\s*["']([^"']+\.(?:vtt|srt|ass)(?:\?[^"']*)?)["']|(https?:\/\/[^\s"'<>\\]+\.(?:vtt|srt|ass)(?:\?[^\s"'<>\\]*)?))/gi,
     subLabel: /["']?(?:label|name|language|lang|srclang)["']?\s*[:=]\s*["']([^"']+)["']/i,
 
-    embedUrl: /(?:"embedUrl"\s*[:=]\s*["']([^"']+)["']|<iframe[^>]*\b(?:src|data-src|data-url)=["']([^"']+)["']|(https?:\/\/[^\s"'<>\\]*(?:\/embed\/|playhydrax\.com)[^\s"'<>\\]*)|(\/embed\/[^\s"'<>\\]+))/gi,
+    embedPatterns: [
+        /"embedUrl"\s*[:=]\s*["']([^"']+)["']/gi,
+        /<iframe[^>]*\b(?:src|data-src|data-url|data-lazy-src)=["']([^"']+)["']/gi,
+        /(https?:\/\/[^\s"'<>\\]*(?:\/embed\/|\/v\/|\/e\/|\/player\/|playhydrax\.com)[^\s"'<>\\]*)/gi,
+        /(\/(?:embed|v|e|player)\/[^\s"'<>\\]+)/gi
+    ],
     packer: /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[dr]\s*\)\s*\{[\s\S]*?\}\s*\(\s*(['"])([\s\S]*?)\1\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(['"])([\s\S]*?)\6\.split\s*\(\s*(['"])(.*?)\7\s*\)/gi,
     base64Token: /(?:atob\s*\(\s*["']([A-Za-z0-9+/=]{20,})["']\s*\)|["']([A-Za-z0-9+/=]{28,})["'])/g
 };
@@ -53,7 +61,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "phimbet_top",
         "name": "Phimbet.top",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "baseUrl": BASE_URL,
         "iconUrl": BASE_URL + "/Theme/images/logo.png?v=2",
         "isEnabled": true,
@@ -201,12 +209,36 @@ function _extractOrigin(url) {
 }
 
 function _safeAtob(b64) {
+    if (!b64) return "";
     try {
         if (typeof atob === "function") {
             return atob(b64);
         }
     } catch (e) {}
-    return "";
+
+    try {
+        var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+        var str = String(b64).replace(/[^A-Za-z0-9+/=]/g, "");
+        var output = "";
+        var i = 0;
+        while (i < str.length) {
+            var enc1 = chars.indexOf(str.charAt(i++));
+            var enc2 = chars.indexOf(str.charAt(i++));
+            var enc3 = chars.indexOf(str.charAt(i++));
+            var enc4 = chars.indexOf(str.charAt(i++));
+
+            var chr1 = (enc1 << 2) | (enc2 >> 4);
+            var chr2 = ((enc2 & 15) << 4) | (enc3 >> 2);
+            var chr3 = ((enc3 & 3) << 6) | enc4;
+
+            output += String.fromCharCode(chr1);
+            if (enc3 !== 64 && enc3 !== -1) output += String.fromCharCode(chr2);
+            if (enc4 !== 64 && enc4 !== -1) output += String.fromCharCode(chr3);
+        }
+        return output;
+    } catch (e2) {
+        return "";
+    }
 }
 
 function _toBase36(num, radix) {
@@ -259,7 +291,7 @@ function _normalizeMediaBlob(raw) {
     while ((bMatch = _PATTERNS.base64Token.exec(text)) !== null) {
         var b64 = bMatch[1] || bMatch[2];
         var decoded = _safeAtob(b64);
-        if (decoded && (_PATTERNS.streamExt.test(decoded) || /\/embed\//i.test(decoded))) {
+        if (decoded && (_PATTERNS.streamExt.test(decoded) || _PATTERNS.streamPathHint.test(decoded) || /\/embed\//i.test(decoded))) {
             text += "\n" + decoded.replace(/\\\//g, "/");
         }
     }
@@ -271,7 +303,13 @@ function _isLikelyStreamUrl(url) {
     if (!url) return false;
     var lower = String(url).toLowerCase();
     if (_PATTERNS.staticAsset.test(lower)) return false;
-    return _PATTERNS.streamExt.test(lower);
+    if (_PATTERNS.streamExt.test(lower)) return true;
+    return _PATTERNS.streamPathHint.test(lower);
+}
+
+function _isAdOrNoiseUrl(url) {
+    if (!url) return true;
+    return _PATTERNS.adOrNoise.test(String(url));
 }
 
 function _detectMimeType(url) {
@@ -297,17 +335,24 @@ function _extractDirectStreamUrl(html) {
     if (!blob) return "";
 
     var candidates = [];
-    var regexList = [_PATTERNS.streamConfig, _PATTERNS.streamAbs, _PATTERNS.streamRel];
+    var m;
 
-    for (var i = 0; i < regexList.length; i++) {
-        var re = regexList[i];
+    _PATTERNS.streamKv.lastIndex = 0;
+    while ((m = _PATTERNS.streamKv.exec(blob)) !== null) {
+        var c1 = _absUrl(_decodeHtml(m[1] || ""));
+        if (c1 && !_isAdOrNoiseUrl(c1) && _isLikelyStreamUrl(c1) && candidates.indexOf(c1) === -1) {
+            candidates.push(c1);
+        }
+    }
+
+    var fallbackList = [_PATTERNS.streamAbs, _PATTERNS.streamRel];
+    for (var i = 0; i < fallbackList.length; i++) {
+        var re = fallbackList[i];
         re.lastIndex = 0;
-        var m;
         while ((m = re.exec(blob)) !== null) {
-            var rawCandidate = _decodeHtml(m[1] || m[0] || "");
-            var absCandidate = _absUrl(rawCandidate);
-            if (_isLikelyStreamUrl(absCandidate) && candidates.indexOf(absCandidate) === -1) {
-                candidates.push(absCandidate);
+            var c2 = _absUrl(_decodeHtml(m[1] || m[0] || ""));
+            if (c2 && !_isAdOrNoiseUrl(c2) && _isLikelyStreamUrl(c2) && candidates.indexOf(c2) === -1) {
+                candidates.push(c2);
             }
         }
     }
@@ -348,16 +393,30 @@ function _extractEmbedUrl(html) {
     var blob = _normalizeMediaBlob(html);
     if (!blob) return "";
 
-    _PATTERNS.embedUrl.lastIndex = 0;
-    var m;
-    while ((m = _PATTERNS.embedUrl.exec(blob)) !== null) {
-        var raw = m[1] || m[2] || m[3] || m[4] || "";
-        var candidate = _absUrl(_decodeHtml(raw));
-        if (candidate && !_isLikelyStreamUrl(candidate)) {
-            return candidate;
+    var candidates = [];
+    for (var i = 0; i < _PATTERNS.embedPatterns.length; i++) {
+        var re = _PATTERNS.embedPatterns[i];
+        re.lastIndex = 0;
+        var m;
+        while ((m = re.exec(blob)) !== null) {
+            var raw = _decodeHtml(m[1] || m[0] || "");
+            var abs = _absUrl(raw);
+            if (!abs || _isAdOrNoiseUrl(abs) || _isLikelyStreamUrl(abs)) continue;
+            if (candidates.indexOf(abs) === -1) {
+                candidates.push(abs);
+            }
         }
     }
-    return "";
+
+    if (!candidates.length) return "";
+
+    candidates.sort(function (a, b) {
+        var sa = /(?:playhydrax|embed|player|\/v\/|\/e\/)/i.test(a) ? 0 : 1;
+        var sb = /(?:playhydrax|embed|player|\/v\/|\/e\/)/i.test(b) ? 0 : 1;
+        return sa - sb;
+    });
+
+    return candidates[0];
 }
 
 function _resolveEmbedHeaders(targetUrl, sourceUrl, isEmbed) {
@@ -369,6 +428,7 @@ function _resolveEmbedHeaders(targetUrl, sourceUrl, isEmbed) {
 
     if (isHydrax) {
         return {
+            "User-Agent": DEFAULT_UA,
             "Referer": HYDRAX_URL + "/",
             "Origin": HYDRAX_URL
         };
@@ -376,12 +436,14 @@ function _resolveEmbedHeaders(targetUrl, sourceUrl, isEmbed) {
 
     if (isEmbed) {
         return {
+            "User-Agent": DEFAULT_UA,
             "Referer": sourceUrl || (BASE_URL + "/"),
             "Origin": sourceOrigin
         };
     }
 
     return {
+        "User-Agent": DEFAULT_UA,
         "Referer": sourceUrl ? (sourceOrigin + "/") : (BASE_URL + "/"),
         "Origin": sourceOrigin || BASE_URL
     };
@@ -608,20 +670,29 @@ function parseMovieDetail(html) {
 }
 
 function _resolveStreamFromHtml(html, sourceUrl) {
+    var serverIndex = _extractServerIndex(sourceUrl);
+    var cleanSourceUrl = _stripEpisodeMeta(sourceUrl);
     var subtitles = _extractSubtitles(html);
 
     var directUrl = _extractDirectStreamUrl(html);
-    var directResult = _buildStreamResult(directUrl, sourceUrl, false, subtitles);
-    if (directResult) return directResult;
+    var directResult = _buildStreamResult(directUrl, cleanSourceUrl, false, subtitles);
+    if (directResult) {
+        directResult.serverIndex = serverIndex;
+        return directResult;
+    }
 
     var embedUrl = _extractEmbedUrl(html);
-    var embedResult = _buildStreamResult(embedUrl, sourceUrl, true, subtitles);
-    if (embedResult) return embedResult;
+    var embedResult = _buildStreamResult(embedUrl, cleanSourceUrl, true, subtitles);
+    if (embedResult) {
+        embedResult.serverIndex = serverIndex;
+        return embedResult;
+    }
 
-    var fallbackHeaders = _resolveEmbedHeaders(sourceUrl || BASE_URL, sourceUrl, false);
+    var fallbackHeaders = _resolveEmbedHeaders(cleanSourceUrl || BASE_URL, cleanSourceUrl, false);
     return {
         url: "",
         isEmbed: false,
+        serverIndex: serverIndex,
         headers: fallbackHeaders,
         subtitles: subtitles
     };
