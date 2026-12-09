@@ -10,7 +10,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "tvhay_buzz",
         "name": "TVHAY",
-        "version": "1.5.4",
+        "version": "1.5.5",
         "baseUrl": BASE_URL,
         "iconUrl": "https://tvhay.buzz/favicon.png",
         "isEnabled": true,
@@ -110,7 +110,7 @@ function cleanText(str) {
 
 function getOrigin(url, fallback) {
     var m = String(url || "").match(/^(https?:\/\/[^\/]+)/i);
-    return m ? m[1] : (fallback || "https://v15.streamvsmov.com");
+    return m ? m[1] : (fallback || BASE_URL);
 }
 
 function absUrl(url, origin) {
@@ -285,14 +285,11 @@ function parseMovieDetail(html) {
 
         var rawEpisodes = [];
         var seenEp = {};
-        var epGridMatch = mainPart.match(/<div[^>]*class="[^"]*ep-grid[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
-        var epSourceHtml = epGridMatch ? epGridMatch[1] : mainPart;
-
         var epRe = /<a[^>]*href="([^"]*\/xem\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
         var em;
         var order = 0;
 
-        while ((em = epRe.exec(epSourceHtml)) !== null) {
+        while ((em = epRe.exec(mainPart)) !== null) {
             var href = cleanText(em[1]).replace(/^\/+/, "");
             if (!href || seenEp[href]) continue;
             seenEp[href] = true;
@@ -353,25 +350,27 @@ function parseMovieDetail(html) {
         });
     }
 }
+
 function parseDetailResponse(html, fallbackUrl) {
     try {
         var src = String(html || "");
 
         var direct = findStreamUrl(src, BASE_URL);
         if (direct) {
+            var directOrigin = getOrigin(direct, BASE_URL);
             return JSON.stringify({
                 url: direct,
                 headers: {
                     "User-Agent": DEFAULT_UA,
-                    "Referer": "https://v15.streamvsmov.com/",
-                    "Origin": "https://v15.streamvsmov.com"
+                    "Referer": BASE_URL + "/",
+                    "Origin": directOrigin
                 },
                 subtitles: [],
                 isEmbed: false
             });
         }
 
-        var hostUrl = fallbackUrl || "";
+        var hostUrl = "";
         var iframePatterns = [
             /<iframe[^>]*id=["']movie-iframe["'][^>]*src=["']([^"']+)["']/i,
             /<iframe[^>]*src=["']([^"']+)["'][^>]*id=["']movie-iframe["']/i,
@@ -383,16 +382,20 @@ function parseDetailResponse(html, fallbackUrl) {
         for (var i = 0; i < iframePatterns.length; i++) {
             var m = src.match(iframePatterns[i]);
             if (m && m[1]) {
-                hostUrl = absUrl(m[1], "https://v15.streamvsmov.com");
+                hostUrl = absUrl(m[1], BASE_URL);
                 break;
             }
+        }
+
+        if (!hostUrl && fallbackUrl && !/\/phim\//i.test(fallbackUrl)) {
+            hostUrl = fallbackUrl;
         }
 
         if (!hostUrl) {
             return JSON.stringify({ url: "", headers: {}, subtitles: [], isEmbed: false });
         }
 
-        var origin = getOrigin(hostUrl, "https://v15.streamvsmov.com");
+        var origin = getOrigin(hostUrl, BASE_URL);
 
         return JSON.stringify({
             url: hostUrl,
@@ -406,26 +409,27 @@ function parseDetailResponse(html, fallbackUrl) {
             embedRegex: "(?:https?:\\/\\/)?[^\\s'\"<>]+\\.m3u8(?:\\?[^\\s'\"<>]*)?"
         });
     } catch (e) {
-        return JSON.stringify({ url: fallbackUrl || "", headers: {}, subtitles: [], isEmbed: false });
+        return JSON.stringify({ url: "", headers: {}, subtitles: [], isEmbed: false });
     }
 }
 
 function parseEmbedResponse(html, fallbackUrl) {
     try {
         var text = String(html || "");
-        var origin = getOrigin(fallbackUrl, "https://v15.streamvsmov.com");
+        var origin = getOrigin(fallbackUrl, BASE_URL);
         var ref = fallbackUrl || (origin + "/");
 
         var signedFlagMatch = text.match(/enableSignedUrl\s*:\s*(true|false)/i);
         var signedUrlMatch = text.match(/signedMasterUrl\s*:\s*["']([^"']+)["']/i);
         var isSigned = signedFlagMatch && String(signedFlagMatch[1]).toLowerCase() === "true";
         if (isSigned && signedUrlMatch && signedUrlMatch[1]) {
+            var signedFull = absUrl(signedUrlMatch[1], origin);
             return JSON.stringify({
-                url: absUrl(signedUrlMatch[1], origin),
+                url: signedFull,
                 headers: {
                     "User-Agent": DEFAULT_UA,
                     "Referer": ref,
-                    "Origin": origin
+                    "Origin": getOrigin(signedFull, origin)
                 },
                 subtitles: [],
                 isEmbed: false
@@ -456,7 +460,7 @@ function parseEmbedResponse(html, fallbackUrl) {
                 headers: {
                     "User-Agent": DEFAULT_UA,
                     "Referer": ref,
-                    "Origin": origin
+                    "Origin": getOrigin(direct, origin)
                 },
                 subtitles: [],
                 isEmbed: false
@@ -464,25 +468,20 @@ function parseEmbedResponse(html, fallbackUrl) {
         }
 
         return JSON.stringify({
-            url: fallbackUrl || "",
-            headers: {
-                "User-Agent": DEFAULT_UA,
-                "Referer": BASE_URL + "/"
-            },
+            url: "",
+            headers: {},
             subtitles: [],
             isEmbed: false
         });
     } catch (e) {
         return JSON.stringify({
-            url: fallbackUrl || "",
+            url: "",
             headers: {},
             subtitles: [],
             isEmbed: false
         });
     }
 }
-
-
 
 function parseCategoriesResponse(html) {
     var list = [];
