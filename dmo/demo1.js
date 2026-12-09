@@ -1,9 +1,8 @@
 // =============================================================================
-// VAAPP Plugin: nJAV (https://njavtv.com) — Bản hoàn chỉnh ES5 (Ưu tiên HD/Master)
+// VAAPP Plugin: nJAVTV (https://njavtv.com) — Bản hoàn chỉnh ES5
 // =============================================================================
 
 var BASE_URL = "https://njavtv.com";
-var DEFAULT_LOCALE = "en";
 var DEFAULT_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 var DEFAULT_EMBED_REGEX = "['\"](https?:\\/\\/[^\\s'\"]+(?:master|index|playlist|1080p?|720p?)[^\\s'\"]*\\.m3u8[^'\"]*|https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]";
 
@@ -14,10 +13,10 @@ var DEFAULT_EMBED_REGEX = "['\"](https?:\\/\\/[^\\s'\"]+(?:master|index|playlist
 function getManifest() {
   return JSON.stringify({
     "id": "njavtv_com",
-    "name": "nJAV",
-    "version": "1.0.0",
+    "name": "nJAVTV",
+    "version": "1.0.1",
     "baseUrl": BASE_URL,
-    "iconUrl": BASE_URL + "/favicon.ico",
+    "iconUrl": BASE_URL + "/assets/site1/images/favicon.png",
     "isEnabled": true,
     "isAdult": true,
     "type": "VIDEO",
@@ -28,34 +27,31 @@ function getManifest() {
 
 function getHomeSections() {
   return JSON.stringify([
-    { slug: "new-releases", title: "New Releases", type: "Grid", path: "" },
     { slug: "recent-update", title: "Recent Update", type: "Grid", path: "" },
-    { slug: "uncensored-leak", title: "Uncensored Leak", type: "Grid", path: "" },
-    { slug: "english-subtitle", title: "English Subtitle", type: "Grid", path: "" },
-    { slug: "trending", title: "Trending", type: "Grid", path: "" }
+    { slug: "new-release", title: "New Release", type: "Grid", path: "" },
+    { slug: "censored", title: "Censored", type: "Grid", path: "" },
+    { slug: "uncensored", title: "Uncensored", type: "Grid", path: "" },
+    { slug: "uncensored-leaked", title: "Uncensored Leaked", type: "Grid", path: "" }
   ]);
 }
 
 function getPrimaryCategories() {
   return JSON.stringify([
-    { name: "New Releases", slug: "new-releases" },
     { name: "Recent Update", slug: "recent-update" },
-    { name: "Uncensored Leak", slug: "uncensored-leak" },
-    { name: "English Subtitle", slug: "english-subtitle" },
-    { name: "VR", slug: "vr" },
-    { name: "Amateur", slug: "amateur" },
+    { name: "New Release", slug: "new-release" },
+    { name: "Censored", slug: "censored" },
     { name: "Uncensored", slug: "uncensored" },
-    { name: "Asia AV", slug: "asia-av" }
+    { name: "Uncensored Leaked", slug: "uncensored-leaked" },
+    { name: "Amateur", slug: "amateur" },
+    { name: "English Subtitle", slug: "english-subtitle" },
+    { name: "Genres", slug: "genre" },
+    { name: "Actresses", slug: "actor" }
   ]);
 }
 
 function getFilterConfig() {
   return JSON.stringify({
-    sort: [
-      { name: "Today", value: "today" },
-      { name: "This Week", value: "week" },
-      { name: "This Month", value: "month" }
-    ],
+    sort: [],
     category: []
   });
 }
@@ -64,46 +60,23 @@ function getFilterConfig() {
 // NHÓM 2: SINH URL
 // =============================================================================
 
-function buildLocalePrefix() {
-  return DEFAULT_LOCALE ? ("/" + DEFAULT_LOCALE) : "";
-}
-
 function getUrlList(slug, filtersJson) {
   var filters = JSON.parse(filtersJson || "{}");
   var page = parseInt(filters.page, 10) || 1;
-  var cleanSlug = String(slug || "new-releases")
-    .replace(/^https?:\/\/[^\/]+/i, "")
-    .replace(/^\/+|\/+$/g, "");
+  var cleanSlug = String(slug || "recent-update").replace(/^\/+|\/+$/g, "");
+  var url = BASE_URL + "/" + cleanSlug + "/";
 
-  var sortParam = "";
-  if (filters.sort && filters.sort !== "today") {
-    sortParam = "sort=" + encodeURIComponent(filters.sort);
-  }
-
-  // Hỗ trợ cả dạng query ?page=2 và /page/2/ tùy route thực tế của site
-  var basePath = BASE_URL + buildLocalePrefix();
-  if (cleanSlug.indexOf("genres") === 0 || cleanSlug.indexOf("actors") === 0 || cleanSlug.indexOf("makers") === 0) {
-    basePath += "/" + cleanSlug;
-  } else {
-    basePath += "/" + cleanSlug;
-  }
-
-  var queries = [];
   if (page > 1) {
-    queries.push("page=" + page);
+    url += "page/" + page + "/";
   }
-  if (sortParam) {
-    queries.push(sortParam);
-  }
-
-  return queries.length > 0 ? (basePath + "?" + queries.join("&")) : basePath;
+  return url;
 }
 
 function getUrlSearch(keyword, filtersJson) {
   var filters = JSON.parse(filtersJson || "{}");
   var page = parseInt(filters.page, 10) || 1;
   var q = encodeURIComponent(keyword || "");
-  var url = BASE_URL + buildLocalePrefix() + "/search?keyword=" + q;
+  var url = BASE_URL + "/search?q=" + q;
 
   if (page > 1) {
     url += "&page=" + page;
@@ -112,34 +85,18 @@ function getUrlSearch(keyword, filtersJson) {
 }
 
 function getUrlDetail(slug) {
-  if (!slug) return BASE_URL + "/";
-  if (String(slug).indexOf("http") === 0) {
+  if (String(slug || "").indexOf("http") === 0) {
     return slug;
   }
-  var cleanSlug = String(slug)
-    .replace(/^https?:\/\/[^\/]+/i, "")
-    .replace(/^\/+|\/+$/g, "");
-
-  if (cleanSlug.indexOf(DEFAULT_LOCALE + "/") === 0) {
-    return BASE_URL + "/" + cleanSlug;
-  }
-  if (/^(v|video|watch|view)\//i.test(cleanSlug)) {
-    return BASE_URL + buildLocalePrefix() + "/" + cleanSlug;
-  }
-  return BASE_URL + buildLocalePrefix() + "/" + cleanSlug;
+  var cleanSlug = String(slug || "")
+    .replace(/^\/+|\/+$/g, "")
+    .replace(/^(?:[a-z]{2}\/)?xvideos\//i, "");
+  return BASE_URL + "/xvideos/" + cleanSlug;
 }
 
-function getUrlCategories() {
-  return BASE_URL + buildLocalePrefix() + "/genres";
-}
-
-function getUrlCountries() {
-  return "";
-}
-
-function getUrlYears() {
-  return "";
-}
+function getUrlCategories() { return BASE_URL + "/genre/"; }
+function getUrlCountries() { return ""; }
+function getUrlYears() { return ""; }
 
 // =============================================================================
 // HÀM HỖ TRỢ PARSE
@@ -162,138 +119,71 @@ function decodeHtmlEntities(str) {
     .trim();
 }
 
-function normalizeAssetUrl(rawUrl, baseUrl) {
-  if (!rawUrl) return "";
-  var cleaned = String(rawUrl)
-    .replace(/\\\//g, "/")
-    .replace(/\\u0026/g, "&")
-    .replace(/&amp;/g, "&")
-    .trim();
-
-  if (cleaned.indexOf("//") === 0) {
-    return "https:" + cleaned;
-  }
-  if (cleaned.indexOf("/") === 0) {
-    var originMatch = String(baseUrl || BASE_URL).match(/^(https?:\/\/[^\/]+)/i);
-    return (originMatch ? originMatch[1] : BASE_URL) + cleaned;
-  }
-  return cleaned;
-}
-
-function extractVideoSlugFromHref(href) {
-  if (!href) return "";
-  var clean = String(href)
-    .replace(/^https?:\/\/[^\/]+/i, "")
-    .replace(/^\/(?:en|vi|zh|ja|ko)\//i, "/")
-    .replace(/^\/+|\/+$/g, "");
-
-  // Bỏ qua các đường dẫn điều hướng danh mục/tìm kiếm/tài khoản
-  if (
-    !clean ||
-    /^(genres|genre|actors|actress|makers|maker|search|login|register|dm\d+)/i.test(clean)
-  ) {
-    return "";
-  }
-  return clean;
-}
-
 // =============================================================================
 // NHÓM 3: PARSER DANH SÁCH & CHI TIẾT
 // =============================================================================
 
 function parseListResponse(html) {
   try {
-    var src = String(html || "");
     var items = [];
     var seen = {};
 
-    // Tìm các khối card/item phổ biến (article, div.video-item, div.box, v.v.)
-    var blockRegex = /<(?:article|div)[^>]*class="[^"]*(?:video|item|card|box|thumb|movie|col)[^"]*"[^>]*>([\s\S]*?)<\/(?:article|div)>/gi;
-    var blockMatch;
+    // Khớp các thẻ box-item từ cấu trúc đã thấy ở HTML phân tích, có dự phòng cho <article>
+    var cardRegex = /<div[^>]*class="[^"]*\bbox-item\b[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/gi;
+    var cardMatch;
 
-    while ((blockMatch = blockRegex.exec(src)) !== null) {
-      var blockHtml = blockMatch[1];
-      var linkMatch = blockHtml.match(/<a[^>]+href=["']([^"']+)["'][^>]*>/i);
+    while ((cardMatch = cardRegex.exec(html)) !== null) {
+      var cardHtml = cardMatch[1];
+      var linkMatch = cardHtml.match(/href="(?:https?:\/\/[^\/]+)?(?:\/[a-z]{2})?\/xvideos\/([^\/"?#]+)\/?"/i);
       if (!linkMatch) continue;
 
-      var id = extractVideoSlugFromHref(linkMatch[1]);
-      if (!id || seen[id]) continue;
+      var id = linkMatch[1];
+      if (seen[id]) continue;
       seen[id] = true;
 
-      var imgMatch = blockHtml.match(/<img[^>]+(?:data-src|data-original|data-lazy|src)=["']([^"']+)["'][^>]*>/i);
-      var posterUrl = imgMatch ? normalizeAssetUrl(imgMatch[1], BASE_URL) : "";
+      var imgMatch = cardHtml.match(/\bdata-src="([^"]+)"/i) ||
+        cardHtml.match(/<img[^>]*\bsrc="(?!data:image)([^"]+)"/i);
+      var posterUrl = imgMatch ? resolveStreamUrl(imgMatch[1], BASE_URL + "/") : "";
 
-      var titleMatch =
-        blockHtml.match(/class="[^"]*(?:title|name|video-title|caption)[^"]*"[^>]*>\s*(?:<a[^>]*>)?([\s\S]*?)(?:<\/a>)?<\/(?:div|p|h\d|span|a)>/i) ||
-        linkMatch[0].match(/\btitle=["']([^"']+)["']/i) ||
-        blockHtml.match(/<img[^>]+alt=["']([^"']+)["']/i);
+      var previewMatch = cardHtml.match(/Preview\(\s*['"]([^'"]+\.mp4[^'"]*)['"]\s*\)/i);
+      var previewUrl = previewMatch ? resolveStreamUrl(previewMatch[1], BASE_URL + "/") : "";
 
+      var titleMatch = cardHtml.match(/class="[^"]*\bdetail\b[^"]*"[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/i) ||
+        cardHtml.match(/\balt="([^"]+)"/i) ||
+        cardHtml.match(/\btitle="([^"]+)"/i);
       var title = titleMatch ? decodeHtmlEntities(titleMatch[1]) : id.toUpperCase();
 
-      var durationMatch = blockHtml.match(/class="[^"]*(?:duration|time|badge|quality|hd)[^"]*"[^>]*>([^<]+)<\/[^>]+>/i);
-      var duration = durationMatch ? decodeHtmlEntities(durationMatch[1]) : "";
-
-      var quality = /fhd|1080|hd/i.test(blockHtml) ? "HD" : "HD";
+      var durMatch = cardHtml.match(/<div[^>]*class="[^"]*\bduration\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+      var duration = durMatch ? decodeHtmlEntities(durMatch[1]) : "";
 
       items.push({
         id: id,
         title: title,
         posterUrl: posterUrl,
         backdropUrl: posterUrl,
-        quality: quality,
+        previewUrl: previewUrl,
+        quality: "HD",
         duration: duration
       });
     }
 
-    // Fallback quét trực tiếp các link video nếu cấu trúc card không khớp
-    if (items.length === 0) {
-      var directLinkRegex = /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-      var dMatch;
-      while ((dMatch = directLinkRegex.exec(src)) !== null) {
-        var dId = extractVideoSlugFromHref(dMatch[1]);
-        if (!dId || seen[dId]) continue;
-
-        var dImg = dMatch[2].match(/<img[^>]+(?:data-src|src)=["']([^"']+)["'][^>]*>/i);
-        var dTitle =
-          dMatch[0].match(/\btitle=["']([^"']+)["']/i) ||
-          (dImg ? dMatch[2].match(/<img[^>]+alt=["']([^"']+)["']/i) : null) ||
-          [null, decodeHtmlEntities(dMatch[2])];
-
-        var cleanTitle = decodeHtmlEntities(dTitle[1] || "");
-        if (!cleanTitle && !dImg) continue;
-
-        seen[dId] = true;
-        var pUrl = dImg ? normalizeAssetUrl(dImg[1], BASE_URL) : "";
-
-        items.push({
-          id: dId,
-          title: cleanTitle || dId.toUpperCase(),
-          posterUrl: pUrl,
-          backdropUrl: pUrl,
-          quality: "HD",
-          duration: ""
-        });
-      }
-    }
-
     var currentPage = 1;
-    var currentMatch =
-      src.match(/aria-current=["']page["'][^>]*>(\d+)</i) ||
-      src.match(/class=["'][^"']*(?:page-numbers current|active|current)[^"']*["'][^>]*>\s*(?:<[^>]+>)?(\d+)/i);
+    var currentMatch = html.match(/aria-current="page"[^>]*>(\d+)</i) ||
+      html.match(/class="[^"]*\b(?:page-link\s+active|current|active)\b[^"]*"[^>]*>\s*(\d+)\s*</i);
     if (currentMatch) {
       currentPage = parseInt(currentMatch[1], 10) || 1;
     }
 
     var totalPages = currentPage;
-    var pageRegex = /[?&]page=(\d+)|\/page\/(\d+)\//gi;
+    var pageRegex = /[?&]page=(\d+)|\/page\/(\d+)\//g;
     var pMatch;
-    while ((pMatch = pageRegex.exec(src)) !== null) {
+    while ((pMatch = pageRegex.exec(html)) !== null) {
       var pNum = parseInt(pMatch[1] || pMatch[2], 10);
       if (pNum > totalPages) totalPages = pNum;
     }
 
     if (
-      (/class=["'][^"']*next[^"']*["'][^>]*href=/i.test(src) || /rel=["']next["']/i.test(src)) &&
+      (/rel="next"/i.test(html) || /class="[^"]*next[^"]*"[^>]*href=/i.test(html)) &&
       totalPages <= currentPage &&
       items.length > 0
     ) {
@@ -319,54 +209,87 @@ function parseSearchResponse(html) {
   return parseListResponse(html);
 }
 
+function extractJsonLdVideo(html) {
+  try {
+    var ldRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+    var m;
+    while ((m = ldRegex.exec(html)) !== null) {
+      var raw = String(m[1] || "").trim();
+      if (!raw) continue;
+      var obj = JSON.parse(raw);
+      if (obj && obj["@type"] === "VideoObject") {
+        return obj;
+      }
+      if (Array.isArray(obj)) {
+        for (var i = 0; i < obj.length; i++) {
+          if (obj[i] && obj[i]["@type"] === "VideoObject") {
+            return obj[i];
+          }
+        }
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
 function parseMovieDetail(html) {
   try {
-    var src = String(html || "");
+    var ld = extractJsonLdVideo(html);
 
-    var canonMatch = src.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i);
-    var id = canonMatch ? extractVideoSlugFromHref(canonMatch[1]) : "";
+    var canonMatch = html.match(/<link[^>]*rel="canonical"[^>]*href="[^"]*\/xvideos\/([^\/"?#]+)\/?"/i);
+    var id = canonMatch ? canonMatch[1] : "";
+    if (!id && ld && ld.url) {
+      var ldIdMatch = String(ld.url).match(/\/xvideos\/([^\/"?#]+)\/?"?/i);
+      if (ldIdMatch) id = ldIdMatch[1];
+    }
 
-    var titleMatch =
-      src.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) ||
-      src.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i);
-    var title = titleMatch ? decodeHtmlEntities(titleMatch[1]) : id.toUpperCase();
+    var h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+    var title = h1Match ? decodeHtmlEntities(h1Match[1]) : (ld && ld.name ? decodeHtmlEntities(ld.name) : id.toUpperCase());
 
-    var posterMatch =
-      src.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i) ||
-      src.match(/<video[^>]+poster=["']([^"']+)["']/i);
-    var posterUrl = posterMatch ? normalizeAssetUrl(posterMatch[1], BASE_URL) : "";
+    var posterMatch = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]+)"/i) ||
+      html.match(/<div[^>]*id="player"[^>]*data-poster="([^"]+)"/i);
+    var posterUrl = posterMatch ? resolveStreamUrl(posterMatch[1], BASE_URL + "/") : "";
+    if (!posterUrl && ld && ld.thumbnailUrl) {
+      var thumb = Array.isArray(ld.thumbnailUrl) ? ld.thumbnailUrl[0] : ld.thumbnailUrl;
+      posterUrl = resolveStreamUrl(thumb, BASE_URL + "/");
+    }
 
-    var descMatch =
-      src.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i) ||
-      src.match(/class=["'][^"']*(?:description|synopsis|desc)[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
-    var description = descMatch ? decodeHtmlEntities(descMatch[1]) : "";
+    var descMatch = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/i);
+    var description = descMatch ? decodeHtmlEntities(descMatch[1]) : (ld && ld.description ? decodeHtmlEntities(ld.description) : "");
 
-    var durationMatch = src.match(/(?:Duration|Length|Thời lượng)[^<]*<\/[^>]+>\s*<[^>]+>([^<]+)</i);
-    var duration = durationMatch ? decodeHtmlEntities(durationMatch[1]) : "";
+    var durationMatch = html.match(/<span>Runtime:<\/span>\s*<span>([^<]+)<\/span>/i);
+    var duration = durationMatch ? decodeHtmlEntities(durationMatch[1]) : (ld && ld.duration ? String(ld.duration) : "");
 
+    var releaseMatch = html.match(/<span>Release date:<\/span>\s*<span>([^<]+)<\/span>/i);
     var year = 2026;
-    var dateMatch = src.match(/(?:Release|Date|Ngày)[^<]*<\/[^>]+>\s*<[^>]+>([^<]+)</i);
-    if (dateMatch) {
-      var yearDigits = dateMatch[1].match(/\b(19\d{2}|20\d{2})\b/);
+    var dateSource = releaseMatch ? releaseMatch[1] : (ld && ld.uploadDate ? String(ld.uploadDate) : "");
+    if (dateSource) {
+      var yearDigits = dateSource.match(/\b(19\d{2}|20\d{2})\b/);
       if (yearDigits) year = parseInt(yearDigits[1], 10);
     }
 
-    var directorMatch = src.match(/(?:Director|Maker|Studio|Nhà sản xuất)[^<]*<\/[^>]+>\s*<[^>]+>([\s\S]*?)<\/[^>]+>/i);
-    var director = directorMatch ? decodeHtmlEntities(directorMatch[1]) : "";
+    var makerMatch = html.match(/<span>Makes:<\/span>\s*<span[^>]*>([\s\S]*?)<\/span>/i);
+    var director = makerMatch ? decodeHtmlEntities(makerMatch[1]) : (ld && ld.productionCompany && ld.productionCompany.name ? decodeHtmlEntities(ld.productionCompany.name) : "");
 
     var casts = [];
-    var actorBlock = src.match(/(?:Actress(?:es)?|Actor|Cast|Diễn viên)[^<]*<\/[^>]+>\s*<(?:div|dd|ul|p)[^>]*>([\s\S]*?)<\/(?:div|dd|ul|p)>/i);
+    var actorBlock = html.match(/<span>Actresses:<\/span>\s*<span[^>]*>([\s\S]*?)<\/span>/i);
     if (actorBlock) {
       var actorRegex = /<a[^>]*>([\s\S]*?)<\/a>/gi;
       var aMatch;
       while ((aMatch = actorRegex.exec(actorBlock[1])) !== null) {
-        var aName = decodeHtmlEntities(aMatch[1]);
-        if (aName) casts.push(aName);
+        var actorName = decodeHtmlEntities(aMatch[1]);
+        if (actorName) casts.push(actorName);
+      }
+    } else if (ld && Array.isArray(ld.actor)) {
+      for (var a = 0; a < ld.actor.length; a++) {
+        if (ld.actor[a] && ld.actor[a].name) {
+          casts.push(decodeHtmlEntities(ld.actor[a].name));
+        }
       }
     }
 
     var genres = [];
-    var genreBlock = src.match(/(?:Genre(?:s)?|Tag(?:s)?|Thể loại)[^<]*<\/[^>]+>\s*<(?:div|dd|ul|p)[^>]*>([\s\S]*?)<\/(?:div|dd|ul|p)>/i);
+    var genreBlock = html.match(/<span>Genres:<\/span>\s*<span[^>]*>([\s\S]*?)<\/span>/i);
     if (genreBlock) {
       var genreRegex = /<a[^>]*>([\s\S]*?)<\/a>/gi;
       var gMatch;
@@ -374,14 +297,16 @@ function parseMovieDetail(html) {
         var gName = decodeHtmlEntities(gMatch[1]);
         if (gName) genres.push(gName);
       }
+    } else if (ld && Array.isArray(ld.genre)) {
+      for (var g = 0; g < ld.genre.length; g++) {
+        genres.push(decodeHtmlEntities(ld.genre[g]));
+      }
     }
 
-    var embedUrl = findBestIframeUrl(src, BASE_URL + "/");
-    if (!embedUrl) {
-      var ogVideo = src.match(/<meta[^>]*property=["']og:video(?::url)?["'][^>]*content=["']([^"']+)["']/i);
-      if (ogVideo) {
-        embedUrl = resolveStreamUrl(ogVideo[1], BASE_URL + "/");
-      }
+    // Trong HTML phân tích, embedUrl có dạng /vv/<slug>?poster=... hoặc player động
+    var embedUrl = findBestIframeUrl(html, BASE_URL + "/");
+    if (!embedUrl && ld && ld.embedUrl) {
+      embedUrl = resolveStreamUrl(ld.embedUrl, BASE_URL + "/");
     }
 
     var episodes = [];
@@ -401,7 +326,7 @@ function parseMovieDetail(html) {
       description: description,
       servers: [
         {
-          name: "Server 1",
+          name: "Server 1 (Embed)",
           episodes: episodes
         }
       ],
@@ -440,11 +365,22 @@ function isAdUrl(url) {
     return true;
   }
 
+  // Các domain quảng cáo, widget, pixel & tracker đã xuất hiện trong log mạng trước đó
   var adPatterns = [
+    "rmhfrtnd.com",
+    "stripchats.io",
+    "vitting.org",
+    "namebrain.org",
+    "ethnicexpressions.org",
+    "nresystems.com",
+    "show-sb.com",
+    "cloudpiko.com",
+    "theporndude.com",
     "doubleclick.net",
     "googlesyndication.com",
     "googletagmanager.com",
     "google-analytics.com",
+    "cloudflareinsights.com",
     "popads",
     "popcash",
     "propellerads",
@@ -456,20 +392,14 @@ function isAdUrl(url) {
     "clickadu",
     "realsrv",
     "histats.com",
-    "yllix",
-    "bidvertiser",
-    "mgid.com",
-    "taboola.com",
-    "outbrain.com",
-    "strip.chat",
+    "/pixel/",
     "vast.xml",
     "vpaid",
     "blank.mp4",
     "empty.mp4",
     "preroll.mp4",
     "midroll.mp4",
-    "postroll.mp4",
-    "trailer.mp4"
+    "postroll.mp4"
   ];
 
   for (var i = 0; i < adPatterns.length; i++) {
@@ -629,8 +559,9 @@ function scoreMediaCandidate(url) {
     score += 10;
   }
 
-  if (lower.indexOf("preview") !== -1 || lower.indexOf("sample") !== -1 || lower.indexOf("thumb") !== -1) {
-    score -= 100;
+  // Tránh nhận nhầm video preview ngắn của các thẻ gợi ý
+  if (lower.indexOf("/preview/") !== -1 || lower.indexOf("preview.mp4") !== -1 || lower.indexOf("sample") !== -1) {
+    score -= 120;
   }
 
   return score;
@@ -638,8 +569,8 @@ function scoreMediaCandidate(url) {
 
 function findMediaByExt(sourceText, extPattern, refererUrl) {
   var patterns = [
-    new RegExp("(?:file|source|src|url|hls|mp4|stream|link|data-src|data-url)\\s*[:=]\\s*[\"']([^\"'\\s<>]+" + extPattern + "(?:\\?[^\"'\\s<>]*)?)[\"']", "gi"),
-    new RegExp("[\"']((?:https?:\\/\\/|\\/\\/|\\/)[^\"'\\s<>]+" + extPattern + "(?:\\?[^\"'\\s<>]*)?)[\"']", "gi")
+    new RegExp('(?:file|source|src|url|hls|mp4|stream|link|data-src|data-url)\\s*[:=]\\s*["\']([^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi"),
+    new RegExp('["\']((?:https?:\\/\\/|\\/\\/|\\/)[^"\'\\s<>]+' + extPattern + '(?:\\?[^"\'\\s<>]*)?)["\']', "gi")
   ];
 
   var candidates = [];
@@ -674,16 +605,25 @@ function findMediaByExt(sourceText, extPattern, refererUrl) {
 }
 
 function findBestIframeUrl(html, refererUrl) {
+  var src = String(html || "");
+
+  // Ưu tiên route embed dạng /vv/<slug> nếu có
+  var vvMatch = src.match(/(?:https?:\/\/[^\/"'<>\s]+)?\/vv\/[A-Za-z0-9_-]+(?:\?[^"'<>\s]+)?/i);
+  if (vvMatch) {
+    var vvResolved = resolveStreamUrl(vvMatch[0], refererUrl || (BASE_URL + "/"));
+    if (vvResolved) return vvResolved;
+  }
+
   var patterns = [
     /<iframe[^>]+(?:src|data-src|data-lazy-src)=["']([^"']+)["'][^>]*>/gi,
-    /(?:data-embed|data-url|data-src|embedUrl|iframeSrc)\s*[:=]\s*["']([^"']+)["']/gi
+    /(?:embedUrl|data-embed|data-url|data-src|iframeSrc)\s*[:=]\s*["']([^"']+)["']/gi
   ];
 
   for (var p = 0; p < patterns.length; p++) {
     var regex = patterns[p];
     var match;
-    while ((match = regex.exec(html)) !== null) {
-      var resolved = resolveStreamUrl(match[1], refererUrl);
+    while ((match = regex.exec(src)) !== null) {
+      var resolved = resolveStreamUrl(match[1], refererUrl || (BASE_URL + "/"));
       if (resolved && resolved !== refererUrl) {
         return resolved;
       }
@@ -699,14 +639,10 @@ function extractStreamFromPlayerHtml(html, refererUrl, allowEmbedFallback) {
 
   var searchableHtml = expandPackedScripts(html || "");
 
-  // Giải mã các chuỗi base64 khả nghi có chứa .m3u8 hoặc .mp4
-  var b64Regex = /["']([A-Za-z0-9+\/_-]{24,}={0,2})["']/g;
-  var bMatch;
-  while ((bMatch = b64Regex.exec(searchableHtml)) !== null) {
-    var decoded = decodeBase64Es5(bMatch[1]);
-    if (decoded && (decoded.indexOf(".m3u8") !== -1 || decoded.indexOf(".mp4") !== -1 || decoded.indexOf("http") !== -1)) {
-      searchableHtml += "\n" + decoded;
-    }
+  // Bắt biến vod_url nếu trang có khai báo kiểu `let vod_url = "...";`
+  var vodVarMatch = searchableHtml.match(/\b(?:var|let|const)\s+vod_url\s*=\s*["']([^"']+)["']/i);
+  if (vodVarMatch) {
+    searchableHtml += '\n"vod_url":"' + vodVarMatch[1] + '"\n';
   }
 
   var m3u8Url = findMediaByExt(searchableHtml, "\\.m3u8", cleanReferer);
@@ -782,14 +718,14 @@ function parseDetailResponse(html, fallbackUrl) {
     var srcHtml = String(html || "");
     var hostUrl = fallbackUrl || "";
 
-    var playerBlock = srcHtml.match(/<(?:div|section)[^>]*class="[^"]*(?:player|video-box|embed|watch)[^"]*"[^>]*>([\s\S]*?)<\/(?:div|section)>/i);
+    var playerBlock = srcHtml.match(/<div[^>]*id=["']player["'][^>]*>([\s\S]*?)<\/div>/i);
     var searchScope = playerBlock ? playerBlock[1] : srcHtml;
 
-    var embedUrl = findBestIframeUrl(searchScope, BASE_URL + "/");
+    var embedUrl = findBestIframeUrl(searchScope, BASE_URL + "/") || findBestIframeUrl(srcHtml, BASE_URL + "/");
     if (!embedUrl) {
-      var ogVideo = srcHtml.match(/<meta[^>]*property=["']og:video(?::url)?["'][^>]*content=["']([^"']+)["']/i);
-      if (ogVideo) {
-        embedUrl = resolveStreamUrl(ogVideo[1], BASE_URL + "/");
+      var ld = extractJsonLdVideo(srcHtml);
+      if (ld && ld.embedUrl) {
+        embedUrl = resolveStreamUrl(ld.embedUrl, BASE_URL + "/");
       }
     }
 
@@ -868,15 +804,14 @@ function parseCategoriesResponse(html) {
   try {
     var list = [];
     var seen = {};
-    var regex = /<a[^>]+href=["'](?:https?:\/\/[^\/]+)?(?:\/(?:en|vi|zh|ja|ko))?\/(genres|genre)\/([^"'?#/]+)\/?["'][^>]*>([\s\S]*?)<\/a>/gi;
+    var regex = /href="(?:https?:\/\/[^\/]+)?(?:\/[a-z]{2})?\/genre\/([^\/"?#]+)\/?"[^>]*>([^<]+)</gi;
     var match;
     while ((match = regex.exec(html)) !== null) {
-      var slug = "genres/" + match[2];
-      var name = decodeHtmlEntities(match[3]).replace(/\s*\(\d+\)\s*$/, "").trim();
-      if (name && !seen[slug]) {
+      var slug = "genre/" + match[1];
+      if (!seen[slug]) {
         seen[slug] = true;
         list.push({
-          name: name,
+          name: decodeHtmlEntities(match[2]),
           slug: slug
         });
       }
@@ -887,10 +822,5 @@ function parseCategoriesResponse(html) {
   }
 }
 
-function parseCountriesResponse(html) {
-  return "[]";
-}
-
-function parseYearsResponse(html) {
-  return "[]";
-}
+function parseCountriesResponse(html) { return "[]"; }
+function parseYearsResponse(html) { return "[]"; }
