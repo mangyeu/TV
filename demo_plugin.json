@@ -47,7 +47,7 @@
         "version": "1.5.0",
         "baseUrl": "https://phim.nguonc.com",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo1.js",
-        "iconUrl": "https://phim.nguonc.com/favicon.ico"
+        "iconUrl": "https://phim.nguonc.com/favicon.ico?cache=true"
     }
   ]
 }
