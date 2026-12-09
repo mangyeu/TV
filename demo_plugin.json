@@ -43,8 +43,8 @@
     },
     {
         "id": "njavtv_com",
-    "name": "nJAV",
-    "version": "1.0.0",
+        "name": "nJAVTV",
+        "version": "1.0.1",
         "baseUrl": "https://njavtv.com",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo1.js",
         "iconUrl": "https://phim.nguonc.com/favicon.ico?cache=true"
