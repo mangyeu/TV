@@ -44,7 +44,7 @@
     {
         "id": "njavtv",
         "name": "nJAV",
-        "version": "1.0.0",
+        "version": "1.0.2",
         "baseUrl": "https://njavtv.com",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo1.js",
         "iconUrl": "https://njavtv.com/favicon.ico"
