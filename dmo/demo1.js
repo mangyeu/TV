@@ -56,7 +56,7 @@ var SLUG_PATH_MAP = {
 
 function getManifest() {
     return JSON.stringify({
-        "id": "njavtv_dm230_vi",
+        "id": "njavtv",
         "name": "nJAV",
         "version": "1.0.2",
         "baseUrl": BASE_URL + DEFAULT_DM_PREFIX + LANG_PREFIX,
