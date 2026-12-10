@@ -1,11 +1,54 @@
 // =============================================================================
-// VAAPP Plugin: nJAV (njavtv.com/dm230/vi) — Grid Mới Cập Nhật Ở Dưới Cùng
+// VAAPP Plugin: nJAV (njavtv.com/dm230/vi) — Toàn Bộ Grid + Menu Cập Nhật
 // =============================================================================
 
 var BASE_URL = "https://njavtv.com";
-var PATH_PREFIX = "/dm230/vi";
+var DEFAULT_DM_PREFIX = "/dm230";
 var LANG_PREFIX = "/vi";
 var SUPPORTED_LANGS_REGEX = /^\/(?:dm\d+\/)?(vi|cn|en|ja|ko|ms|th|de|fr|id|fil|pt)(\/|$)/i;
+
+// Map slug -> đường dẫn đầy đủ theo menu HTML njavtv.com/dm230/vi
+var SLUG_PATH_MAP = {
+    "new": "/dm539/vi/new",
+    "release": "/dm635/vi/release",
+    "uncensored-leak": "/dm817/vi/uncensored-leak",
+    "actresses": "/vi/actresses",
+    "actresses/ranking": "/vi/actresses/ranking",
+    "genres": "/vi/genres",
+    "makers": "/vi/makers",
+    "genres/VR": "/vi/genres/VR",
+    "today-hot": "/dm301/vi/today-hot",
+    "weekly-hot": "/dm170/vi/weekly-hot",
+    "monthly-hot": "/dm273/vi/monthly-hot",
+    "english-subtitle": "/dm24/vi/english-subtitle",
+    // Nghiệp dư
+    "siro": "/dm36/vi/siro",
+    "luxu": "/dm34/vi/luxu",
+    "gana": "/dm35/vi/gana",
+    "maan": "/dm1004/vi/maan",
+    "scute": "/dm38/vi/scute",
+    "ara": "/dm34/vi/ara",
+    // Không kiểm duyệt
+    "fc2": "/dm597/vi/fc2",
+    "heyzo": "/dm2020563/vi/heyzo",
+    "tokyohot": "/dm42/vi/tokyohot",
+    "1pondo": "/dm4551182/vi/1pondo",
+    "caribbeancom": "/dm6840813/vi/caribbeancom",
+    "caribbeancompr": "/dm78420/vi/caribbeancompr",
+    "10musume": "/dm6238706/vi/10musume",
+    "pacopacomama": "/dm3240472/vi/pacopacomama",
+    "gachinco": "/dm150/vi/gachinco",
+    "xxxav": "/dm42/vi/xxxav",
+    "marriedslash": "/dm37/vi/marriedslash",
+    "naughty4610": "/dm33/vi/naughty4610",
+    "naughty0930": "/dm37/vi/naughty0930",
+    // Châu Á AV
+    "madou": "/dm63/vi/madou",
+    "twav": "/dm31/vi/twav",
+    "furuke": "/dm15/vi/furuke",
+    "klive": "/vi/klive",
+    "clive": "/vi/clive"
+};
 
 // =============================================================================
 // NHÓM 1: CẤU HÌNH (Config & Metadata)
@@ -13,40 +56,54 @@ var SUPPORTED_LANGS_REGEX = /^\/(?:dm\d+\/)?(vi|cn|en|ja|ko|ms|th|de|fr|id|fil|p
 
 function getManifest() {
     return JSON.stringify({
-        "id": "njavtv",
+        "id": "njavtv_dm230_vi",
         "name": "nJAV",
-        "version": "1.0.0",
-        "baseUrl": BASE_URL + PATH_PREFIX,
-        "iconUrl": BASE_URL + "/favicon.ico",
+        "version": "1.0.2",
+        "baseUrl": BASE_URL + DEFAULT_DM_PREFIX + LANG_PREFIX,
+        "iconUrl": BASE_URL + "/img/favicon.ico",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
-        "layoutType": "HORIZONTAL",
+        "layoutType": "GRID",
         "playerType": "auto"
     });
 }
 
 function getHomeSections() {
     return JSON.stringify([
-        { slug: 'new-release', title: 'Phát Hành Mới', type: 'Horizontal', path: '' },
-        { slug: 'actresses', title: 'Nữ Diễn Viên', type: 'Horizontal', path: '' },
-        { slug: 'uncensored-leak', title: 'Uncensored Leak', type: 'Horizontal', path: '' },
-        { slug: 'monthly-hot', title: 'Xem Nhiều Tháng', type: 'Horizontal', path: '' },
-        { slug: 'weekly-hot', title: 'Xem Nhiều Tuần', type: 'Horizontal', path: '' },
-        { slug: 'today-hot', title: 'Xem Nhiều Hôm Nay', type: 'Horizontal', path: '' },
-        // Đặt ở dưới cùng & dùng type: 'Grid' để hiện lưới đầy đủ kèm phân trang tất cả các trang
-        { slug: 'recent-update', title: 'Mới Cập Nhật', type: 'Grid', path: '' }
+        { slug: 'release', title: 'Bản phát hành mới', type: 'Grid', path: '' },
+        { slug: 'uncensored-leak', title: 'Rò rỉ không kiểm duyệt', type: 'Grid', path: '' },
+        { slug: 'english-subtitle', title: 'Phụ đề tiếng Anh', type: 'Grid', path: '' },
+        { slug: 'today-hot', title: 'Xem nhiều nhất hôm nay', type: 'Grid', path: '' },
+        { slug: 'weekly-hot', title: 'Được xem nhiều nhất theo tuần', type: 'Grid', path: '' },
+        { slug: 'monthly-hot', title: 'Được xem nhiều nhất theo tháng', type: 'Grid', path: '' },
+        { slug: 'actresses', title: 'Danh sách nữ diễn viên', type: 'Grid', path: '' },
+        // Đặt Recent update ở dưới cùng dạng Grid kèm phân trang
+        { slug: 'new', title: 'Recent update', type: 'Grid', path: '' }
     ]);
 }
 
 function getPrimaryCategories() {
     return JSON.stringify([
-        { name: 'Mới Cập Nhật', slug: 'recent-update' },
-        { name: 'Nữ Diễn Viên', slug: 'actresses' },
-        { name: 'Phát Hành Mới', slug: 'new-release' },
-        { name: 'Uncensored Leak', slug: 'uncensored-leak' },
-        { name: 'Xem Nhiều Tuần', slug: 'weekly-hot' },
-        { name: 'Xem Nhiều Tháng', slug: 'monthly-hot' }
+        { name: 'Bản phát hành mới', slug: 'release' },
+        { name: 'Recent update', slug: 'new' },
+        { name: 'Rò rỉ không kiểm duyệt', slug: 'uncensored-leak' },
+        { name: 'Phụ đề tiếng Anh', slug: 'english-subtitle' },
+        { name: 'Danh sách nữ diễn viên', slug: 'actresses' },
+        { name: 'BXH diễn viên DEC 2026', slug: 'actresses/ranking' },
+        { name: 'Thể loại', slug: 'genres' },
+        { name: 'Nhà sản xuất', slug: 'makers' },
+        { name: 'VR', slug: 'genres/VR' },
+        { name: 'Xem nhiều nhất hôm nay', slug: 'today-hot' },
+        { name: 'Xem nhiều nhất theo tuần', slug: 'weekly-hot' },
+        { name: 'Xem nhiều nhất theo tháng', slug: 'monthly-hot' },
+        { name: 'FC2', slug: 'fc2' },
+        { name: 'HEYZO', slug: 'heyzo' },
+        { name: '1pondo', slug: '1pondo' },
+        { name: 'Caribbeancom', slug: 'caribbeancom' },
+        { name: '10musume', slug: '10musume' },
+        { name: 'Madou', slug: 'madou' },
+        { name: 'TWAV', slug: 'twav' }
     ]);
 }
 
@@ -63,9 +120,20 @@ function getFilterConfig() {
             { name: 'Tổng lượt xem', slug: 'views' }
         ],
         category: [
-            { name: 'Mới cập nhật', slug: 'recent-update' },
-            { name: 'Nữ diễn viên', slug: 'actresses' },
-            { name: 'Bảng xếp hạng diễn viên', slug: 'actresses/ranking' }
+            { name: 'Bản phát hành mới', slug: 'release' },
+            { name: 'Recent update', slug: 'new' },
+            { name: 'Rò rỉ không kiểm duyệt', slug: 'uncensored-leak' },
+            { name: 'Phụ đề tiếng Anh', slug: 'english-subtitle' },
+            { name: 'Danh sách nữ diễn viên', slug: 'actresses' },
+            { name: 'BXH diễn viên DEC 2026', slug: 'actresses/ranking' },
+            { name: 'Thể loại', slug: 'genres' },
+            { name: 'Nhà sản xuất', slug: 'makers' },
+            { name: 'VR', slug: 'genres/VR' },
+            { name: 'Xem nhiều nhất hôm nay', slug: 'today-hot' },
+            { name: 'Xem nhiều nhất theo tuần', slug: 'weekly-hot' },
+            { name: 'Xem nhiều nhất theo tháng', slug: 'monthly-hot' },
+            { name: 'FC2', slug: 'fc2' },
+            { name: 'Madou', slug: 'madou' }
         ]
     });
 }
@@ -73,6 +141,27 @@ function getFilterConfig() {
 // =============================================================================
 // NHÓM 2: SINH URL (App gọi hàm → nhận URL → tự fetch HTTP)
 // =============================================================================
+
+function resolveMappedPath(rawSlug) {
+    var clean = String(rawSlug || "")
+        .replace(/^https?:\/\/[^\/]+/i, "")
+        .replace(/^\/+|\/+$/g, "");
+
+    if (SLUG_PATH_MAP[clean]) {
+        return SLUG_PATH_MAP[clean];
+    }
+
+    var stripped = clean.replace(SUPPORTED_LANGS_REGEX, "/").replace(/^\/+|\/+$/g, "");
+    if (SLUG_PATH_MAP[stripped]) {
+        return SLUG_PATH_MAP[stripped];
+    }
+
+    if (/^(?:dm\d+\/)?(vi|cn|en|ja|ko|ms|th|de|fr|id|fil|pt)\//i.test(clean)) {
+        return "/" + clean;
+    }
+
+    return DEFAULT_DM_PREFIX + LANG_PREFIX + "/" + (stripped || "release");
+}
 
 function getUrlList(slug, filtersJson) {
     var filters = {};
@@ -82,13 +171,8 @@ function getUrlList(slug, filtersJson) {
 
     var page = parseInt(filters.page, 10) || 1;
     var sort = filters.sort || "";
-    var targetSlug = filters.category || slug || "recent-update";
-    targetSlug = String(targetSlug)
-        .replace(/^\/+/, "")
-        .replace(SUPPORTED_LANGS_REGEX, "/")
-        .replace(/^\/+/, "");
-
-    var url = BASE_URL + PATH_PREFIX + "/" + targetSlug;
+    var targetSlug = filters.category || slug || "release";
+    var url = BASE_URL + resolveMappedPath(targetSlug);
     var params = [];
 
     if (sort) {
@@ -120,7 +204,7 @@ function getUrlSearch(keyword, filtersJson) {
     } catch (e) {}
 
     var page = parseInt(filters.page, 10) || 1;
-    var url = BASE_URL + PATH_PREFIX + "/search/" + encodeURIComponent(String(keyword || "").trim());
+    var url = BASE_URL + DEFAULT_DM_PREFIX + LANG_PREFIX + "/search/" + encodeURIComponent(String(keyword || "").trim());
     if (page > 1) {
         url += "?page=" + page;
     }
@@ -136,19 +220,19 @@ function getUrlDetail(slug) {
         .replace(/^\/+/, "")
         .replace(SUPPORTED_LANGS_REGEX, "/")
         .replace(/^\/+/, "");
-    return BASE_URL + PATH_PREFIX + "/" + clean;
+    return BASE_URL + DEFAULT_DM_PREFIX + LANG_PREFIX + "/" + clean;
 }
 
 function getUrlCategories() {
-    return BASE_URL + PATH_PREFIX + "/actresses";
+    return BASE_URL + SLUG_PATH_MAP["actresses"];
 }
 
 function getUrlCountries() {
-    return BASE_URL + PATH_PREFIX + "/makers";
+    return BASE_URL + SLUG_PATH_MAP["makers"];
 }
 
 function getUrlYears() {
-    return BASE_URL + PATH_PREFIX + "/actresses/ranking";
+    return BASE_URL + SLUG_PATH_MAP["actresses/ranking"];
 }
 
 // =============================================================================
@@ -539,7 +623,7 @@ function parseDetailResponse(html) {
     try {
         var streamInfo = extractStreamFromHtml(html);
         var canonicalMatch = html.match(/<link[^>]*rel="canonical"[^>]*href="([^"]+)"/i);
-        var referer = canonicalMatch ? canonicalMatch[1] : (BASE_URL + PATH_PREFIX + "/");
+        var referer = canonicalMatch ? canonicalMatch[1] : (BASE_URL + DEFAULT_DM_PREFIX + LANG_PREFIX + "/");
 
         if (streamInfo.url) {
             return JSON.stringify({
@@ -557,7 +641,7 @@ function parseDetailResponse(html) {
         return JSON.stringify({
             url: referer,
             headers: {
-                "Referer": BASE_URL + PATH_PREFIX + "/"
+                "Referer": BASE_URL + DEFAULT_DM_PREFIX + LANG_PREFIX + "/"
             },
             subtitles: [],
             isEmbed: false
@@ -579,7 +663,7 @@ function parseEmbedResponse(html, sourceUrl) {
             isEmbed: false,
             mimeType: streamInfo.mimeType || "application/x-mpegURL",
             headers: {
-                "Referer": sourceUrl || (BASE_URL + PATH_PREFIX + "/"),
+                "Referer": sourceUrl || (BASE_URL + DEFAULT_DM_PREFIX + LANG_PREFIX + "/"),
                 "Origin": BASE_URL
             }
         });
