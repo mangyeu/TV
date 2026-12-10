@@ -401,19 +401,16 @@ function parseDetailResponse(html) {
     }
 }
 
-function parseEmbedResponse(html, sourceUrl) {
+function parseDetailResponse(html) {
     try {
-        if (!html) {
-            return JSON.stringify({ url: "", isEmbed: false });
-        }
+        if (!html) return "{}";
 
-        var headers = buildStreamHeaders(sourceUrl);
+        var headers = buildStreamHeaders("https://embed.streamc.xyz/");
         var directUrl = extractDirectStreamUrl(html);
         if (directUrl) {
             var isHls = /\.m3u8/i.test(directUrl);
             return JSON.stringify({
                 url: directUrl,
-                isEmbed: false,
                 mimeType: isHls ? "application/x-mpegURL" : "",
                 headers: headers
             });
@@ -430,11 +427,12 @@ function parseEmbedResponse(html, sourceUrl) {
             });
         }
 
-        return JSON.stringify({ url: "", isEmbed: false });
+        return "{}";
     } catch (error) {
-        return JSON.stringify({ url: "", isEmbed: false });
+        return "{}";
     }
 }
+
 
 function parseCategoriesResponse(apiResponseJson) {
     var genres = [
