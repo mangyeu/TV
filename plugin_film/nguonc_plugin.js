@@ -6,9 +6,9 @@ function getManifest() {
     return JSON.stringify({
         "id": "nguonc",
         "name": "Phim NguonC",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "baseUrl": "https://phim.nguonc.com",
-        "iconUrl": "https://img.nguonc.com/images/img-6f4dad12be11077f1fd5ff0bc0c4f8d72b9708c882e65dc1bdbad6bac79e1455.png",
+        "iconUrl": "",
         "isEnabled": true,
         "type": "MOVIE",
         "playerType": "embed"
@@ -138,6 +138,7 @@ function parseListResponse(apiResponseJson) {
             if (!item) return null;
             return {
                 id: item.slug || "",
+                slug: item.slug || "",
                 title: item.name || "",
                 originalName: item.original_name || "",
                 posterUrl: getImageUrl(item.thumb_url),
@@ -206,6 +207,9 @@ function parseMovieDetail(apiResponseJson) {
                         if (link) {
                             episodes.push({
                                 id: link,
+                                url: link,
+                                embedUrl: embed || "",
+                                m3u8Url: m3u8 || "",
                                 name: ep.name || ep.episode_name || "",
                                 slug: ep.slug || ep.episode_slug || ""
                             });
@@ -285,24 +289,87 @@ function parseMovieDetail(apiResponseJson) {
     }
 }
 
-function parseDetailResponse(html) {
+function parseDetailResponse(responseText, embedUrl) {
     try {
-        if (!html) return "{}";
-        var m3u8Regex = /(?:file|source|src)\s*[:=]\s*["']([^"']+\.m3u8[^"']*)["']/i;
-        var match = html.match(m3u8Regex);
-        var m3u8 = match ? match[1] : "";
+        if (!responseText) return "{}";
 
-        if (m3u8) {
-            return JSON.stringify({
-                url: m3u8,
-                headers: {
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                    "Referer": "https://embed.streamc.xyz/"
+        var streamUrl = "";
+        var resolvedEmbedUrl = embedUrl || "";
+
+        // 1. Thử bóc link từ phản hồi JSON (nếu endpoint embed trả về JSON)
+        try {
+            var json = JSON.parse(responseText);
+            var walk = function (node) {
+                if (streamUrl || !node) return;
+
+                if (typeof node === "string") {
+                    if (/https?:\/\/[^\s"'<>]+\.(?:m3u8|mp4)[^\s"'<>]*/i.test(node)) {
+                        streamUrl = node;
+                    }
+                    return;
                 }
-            });
+
+                if (Array.isArray(node)) {
+                    for (var i = 0; i < node.length; i++) {
+                        walk(node[i]);
+                        if (streamUrl) return;
+                    }
+                    return;
+                }
+
+                if (typeof node === "object") {
+                    var keys = ["file", "url", "link", "src", "source", "stream", "hls", "m3u8"];
+                    for (var k = 0; k < keys.length; k++) {
+                        var prop = keys[k];
+                        if (typeof node[prop] === "string" && node[prop].indexOf("http") === 0) {
+                            streamUrl = node[prop];
+                            return;
+                        }
+                    }
+
+                    for (var key in node) {
+                        if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+                        walk(node[key]);
+                        if (streamUrl) return;
+                    }
+                }
+            };
+            walk(json);
+        } catch (notJsonError) {
+            // Không phải JSON -> tiếp tục tìm trong chuỗi HTML/JS/text
         }
 
-        return "{}";
+        // 2. Fallback tìm link .m3u8 / .mp4 trong chuỗi HTML/JS/text
+        if (!streamUrl) {
+            var attrMatch = responseText.match(/(?:file|source|src|hls)\s*[:=]\s*["']([^"']+\.(?:m3u8|mp4)[^"']*)["']/i);
+            if (attrMatch && attrMatch[1]) {
+                streamUrl = attrMatch[1];
+            } else {
+                var directMatch = responseText.match(/(https?:\/\/[^\s"'<>]+\.(?:m3u8|mp4)[^\s"'<>]*)/i);
+                if (directMatch && directMatch[1]) {
+                    streamUrl = directMatch[1];
+                }
+            }
+        }
+
+        if (!streamUrl) return "{}";
+
+        var headers = {
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.4370.61"
+        };
+
+        if (resolvedEmbedUrl) {
+            headers["Referer"] = resolvedEmbedUrl;
+            var originMatch = resolvedEmbedUrl.match(/^(https?:\/\/[^/]+)/i);
+            if (originMatch && originMatch[1]) {
+                headers["Origin"] = originMatch[1];
+            }
+        }
+
+        return JSON.stringify({
+            url: streamUrl,
+            headers: headers
+        });
     } catch (error) {
         return "{}";
     }
