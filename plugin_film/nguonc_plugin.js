@@ -8,14 +8,14 @@ function getManifest() {
     return JSON.stringify({
         "id": "nguonc",
         "name": "Phim NguonC",
-        "version": "1.0.5",
+        "version": "1.0.7",
         "baseUrl": "https://phim.nguonc.com",
         "iconUrl": "",
         "isEnabled": true,
         "isAdult": false,
         "type": "MOVIE",
         "layoutType": "VERTICAL",
-        "playerType": "embedtoexoplay"
+        "playerType": "auto"
     });
 }
 
@@ -135,36 +135,36 @@ function stripHtmlTags(text) {
     return text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function buildStreamHeaders(sourceUrl) {
-    var headers = {
-        "User-Agent": DEFAULT_USER_AGENT,
-        "Referer": "https://embed.streamc.xyz/"
-    };
-    if (sourceUrl && sourceUrl.indexOf("http") === 0) {
-        headers["Referer"] = sourceUrl;
-        var originMatch = sourceUrl.match(/^(https?:\/\/[^/]+)/i);
-        if (originMatch && originMatch[1]) {
-            headers["Origin"] = originMatch[1];
-        }
+function normalizeStreamUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== "string") return "";
+    var cleaned = rawUrl.trim().replace(/\\\//g, "/");
+    if (cleaned.indexOf("//") === 0) {
+        return "https:" + cleaned;
     }
-    return headers;
+    if (/^https?:\/\//i.test(cleaned)) {
+        return cleaned;
+    }
+    return "";
 }
 
-function extractDirectStreamUrl(text) {
-    if (!text) return "";
-
-    // 1. Tìm trong JSON nếu phản hồi là JSON
+function findStreamUrlInJson(jsonText) {
+    if (!jsonText || typeof jsonText !== "string") return "";
     try {
-        var json = JSON.parse(text);
+        var parsed = JSON.parse(jsonText);
         var found = "";
+        var priorityKeys = ["file", "url", "link", "src", "source", "stream", "hls", "m3u8", "play_url", "video_url"];
+
         var walk = function (node) {
             if (found || !node) return;
+
             if (typeof node === "string") {
-                if (/https?:\/\/[^\s"'<>]+(?:\.(?:m3u8|mp4)|\/playlist\.m3u8|\/master\.m3u8)[^\s"'<>]*/i.test(node)) {
-                    found = node;
+                var normalizedStr = normalizeStreamUrl(node);
+                if (normalizedStr && /(?:\.(?:m3u8|mp4)|\/playlist\.m3u8|\/master\.m3u8)/i.test(normalizedStr)) {
+                    found = normalizedStr;
                 }
                 return;
             }
+
             if (Array.isArray(node)) {
                 for (var i = 0; i < node.length; i++) {
                     walk(node[i]);
@@ -172,15 +172,19 @@ function extractDirectStreamUrl(text) {
                 }
                 return;
             }
+
             if (typeof node === "object") {
-                var priorityKeys = ["file", "url", "link", "src", "source", "stream", "hls", "m3u8", "play_url", "video_url"];
-                for (var k = 0; k < priorityKeys.length; k++) {
-                    var prop = priorityKeys[k];
-                    if (typeof node[prop] === "string" && node[prop].indexOf("http") === 0) {
-                        found = node[prop];
-                        return;
+                for (var p = 0; p < priorityKeys.length; p++) {
+                    var keyName = priorityKeys[p];
+                    if (typeof node[keyName] === "string") {
+                        var candidate = normalizeStreamUrl(node[keyName]);
+                        if (candidate) {
+                            found = candidate;
+                            return;
+                        }
                     }
                 }
+
                 for (var key in node) {
                     if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
                     walk(node[key]);
@@ -188,22 +192,31 @@ function extractDirectStreamUrl(text) {
                 }
             }
         };
-        walk(json);
-        if (found) return found;
-    } catch (e) {}
 
-    // 2. Tìm trong HTML / JS / text
-    var attrMatch = text.match(/(?:file|source|src|hls|play_url|video_url)\s*[:=]\s*["']([^"']+)["']/i);
-    if (attrMatch && attrMatch[1] && attrMatch[1].indexOf("http") === 0) {
-        return attrMatch[1];
+        walk(parsed);
+        return found;
+    } catch (e) {
+        return "";
     }
+}
 
-    var directMatch = text.match(/(https?:\/\/[^\s"'<>]+(?:\.(?:m3u8|mp4)|\/playlist\.m3u8|\/master\.m3u8)[^\s"'<>]*)/i);
-    if (directMatch && directMatch[1]) {
-        return directMatch[1];
+function buildStreamHeaders(sourceUrl) {
+    var headers = {
+        "User-Agent": DEFAULT_USER_AGENT,
+        "Referer": "https://embed.streamc.xyz/",
+        "Origin": "https://embed.streamc.xyz"
+    };
+    if (sourceUrl && typeof sourceUrl === "string") {
+        var normalizedSource = normalizeStreamUrl(sourceUrl);
+        if (normalizedSource) {
+            headers["Referer"] = normalizedSource;
+            var originMatch = normalizedSource.match(/^(https?:\/\/[^/]+)/i);
+            if (originMatch && originMatch[1]) {
+                headers["Origin"] = originMatch[1];
+            }
+        }
     }
-
-    return "";
+    return headers;
 }
 
 // =============================================================================
@@ -371,28 +384,51 @@ function parseMovieDetail(html) {
 
 function parseDetailResponse(html) {
     try {
-        if (!html) return "{}";
+        if (!html || typeof html !== "string") return "{}";
 
         var headers = buildStreamHeaders("https://embed.streamc.xyz/");
-        var directUrl = extractDirectStreamUrl(html);
-        if (directUrl) {
-            var isHls = /\.m3u8/i.test(directUrl);
-            return JSON.stringify({
-                url: directUrl,
-                mimeType: isHls ? "application/x-mpegURL" : "",
-                headers: headers
-            });
+
+        // 1. Ưu tiên tìm link trực tiếp trong JSON (nếu response là JSON)
+        var streamUrl = findStreamUrlInJson(html);
+
+        // 2. Tìm trong cấu hình player / thuộc tính JS hoặc HTML (.m3u8 / .mp4)
+        if (!streamUrl) {
+            var attrMatch = html.match(/(?:file|source|src|hls|play_url|video_url)\s*[:=]\s*["']([^"']+(?:\.m3u8|\.mp4|playlist\.m3u8|master\.m3u8)[^"']*)["']/i);
+            if (attrMatch && attrMatch[1]) {
+                streamUrl = normalizeStreamUrl(attrMatch[1]);
+            }
         }
 
+        if (!streamUrl) {
+            var anyStreamMatch = html.match(/["']((?:https?:)?\/\/[^"'\s<>]+(?:\.m3u8|\.mp4|playlist\.m3u8|master\.m3u8)[^"'\s<>]*)["']/i);
+            if (anyStreamMatch && anyStreamMatch[1]) {
+                streamUrl = normalizeStreamUrl(anyStreamMatch[1]);
+            }
+        }
+
+        if (streamUrl) {
+            var isHls = /\.m3u8|playlist\.m3u8|master\.m3u8/i.test(streamUrl);
+            var result = {
+                url: streamUrl,
+                headers: headers
+            };
+            if (isHls) {
+                result.mimeType = "application/x-mpegURL";
+            }
+            return JSON.stringify(result);
+        }
+
+        // 3. Nếu chưa có link trực tiếp, kiểm tra iframe trung gian cho luồng isEmbed -> parseEmbedResponse
         var iframeMatch = html.match(/<iframe[^>]*src=["']([^"']+)["']/i);
         if (iframeMatch && iframeMatch[1]) {
-            var nextUrl = iframeMatch[1];
-            if (nextUrl.indexOf("//") === 0) nextUrl = "https:" + nextUrl;
-            return JSON.stringify({
-                url: nextUrl,
-                isEmbed: true,
-                headers: headers
-            });
+            var embedUrl = normalizeStreamUrl(iframeMatch[1]);
+            if (embedUrl) {
+                return JSON.stringify({
+                    url: embedUrl,
+                    isEmbed: true,
+                    headers: headers
+                });
+            }
         }
 
         return "{}";
@@ -401,38 +437,59 @@ function parseDetailResponse(html) {
     }
 }
 
-function parseDetailResponse(html) {
+function parseEmbedResponse(html, sourceUrl) {
     try {
-        if (!html) return "{}";
+        if (!html || typeof html !== "string") {
+            return JSON.stringify({ url: "", isEmbed: false });
+        }
 
-        var headers = buildStreamHeaders("https://embed.streamc.xyz/");
-        var directUrl = extractDirectStreamUrl(html);
-        if (directUrl) {
-            var isHls = /\.m3u8/i.test(directUrl);
-            return JSON.stringify({
-                url: directUrl,
-                mimeType: isHls ? "application/x-mpegURL" : "",
+        var headers = buildStreamHeaders(sourceUrl || "https://embed.streamc.xyz/");
+        var streamUrl = findStreamUrlInJson(html);
+
+        if (!streamUrl) {
+            var attrMatch = html.match(/(?:file|source|src|hls|play_url|video_url)\s*[:=]\s*["']([^"']+(?:\.m3u8|\.mp4|playlist\.m3u8|master\.m3u8)[^"']*)["']/i);
+            if (attrMatch && attrMatch[1]) {
+                streamUrl = normalizeStreamUrl(attrMatch[1]);
+            }
+        }
+
+        if (!streamUrl) {
+            var anyStreamMatch = html.match(/["']((?:https?:)?\/\/[^"'\s<>]+(?:\.m3u8|\.mp4|playlist\.m3u8|master\.m3u8)[^"'\s<>]*)["']/i);
+            if (anyStreamMatch && anyStreamMatch[1]) {
+                streamUrl = normalizeStreamUrl(anyStreamMatch[1]);
+            }
+        }
+
+        if (streamUrl) {
+            var isHls = /\.m3u8|playlist\.m3u8|master\.m3u8/i.test(streamUrl);
+            var res = {
+                url: streamUrl,
+                isEmbed: false,
                 headers: headers
-            });
+            };
+            if (isHls) {
+                res.mimeType = "application/x-mpegURL";
+            }
+            return JSON.stringify(res);
         }
 
         var iframeMatch = html.match(/<iframe[^>]*src=["']([^"']+)["']/i);
         if (iframeMatch && iframeMatch[1]) {
-            var nextUrl = iframeMatch[1];
-            if (nextUrl.indexOf("//") === 0) nextUrl = "https:" + nextUrl;
-            return JSON.stringify({
-                url: nextUrl,
-                isEmbed: true,
-                headers: headers
-            });
+            var nextUrl = normalizeStreamUrl(iframeMatch[1]);
+            if (nextUrl) {
+                return JSON.stringify({
+                    url: nextUrl,
+                    isEmbed: true,
+                    headers: headers
+                });
+            }
         }
 
-        return "{}";
+        return JSON.stringify({ url: "", isEmbed: false });
     } catch (error) {
-        return "{}";
+        return JSON.stringify({ url: "", isEmbed: false });
     }
 }
-
 
 function parseCategoriesResponse(apiResponseJson) {
     var genres = [
