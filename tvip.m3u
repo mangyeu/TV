@@ -34,13 +34,9 @@ https://vmttv.dpdns.org/tv360/?id=vtv9
 #EXTINF:-1 tvg-id="vtv10hd" group-title="📺 VTV" tvg-logo="https://i.imgur.com/n1VZWPh.png",VTV10 HD
 #https://vips-livecdn.fptplay.net/live/media/vtv10/live247-hls-avc/vtv10-avc1_5600000=10000-mp4a_131600=20000.m3u8
 https://vmttv.dpdns.org/tv360/?id=vtv10
-###EXTINF:-1 tvg-logo="https://img-ali1.tv360.vn/image1/2025/12/05/09/1764903286193/46f72417f718_640_360.png" group-title="📺 VTV",Vietnam Today
+#EXTINF:-1 tvg-logo="https://img-ali1.tv360.vn/image1/2025/12/05/09/1764903286193/46f72417f718_640_360.png" group-title="📺 VTV",Vietnam Today
 #https://vips-livecdn.fptplay.net/live/media/vietnamtoday/live-hls-avc/vietnamtoday-avc1_4000000=10000-mp4a_131600=20000.m3u8
-
-#EXTINF:-1 tvg-id="VietnamToday" group-title="📺 VTV"  tvg-logo="https://img-ali1.tv360.vn/image1/2025/12/05/09/1764903286193/46f72417f718_640_360.png" group-title="VTV",Vietnam Today
-#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Mobile Safari/537.36 EdgA/153.0.0.0
-#EXTVLCOPT:http-user-referer=https://m.tv360.vn/
-https://pop3-ec2-ateme.tv360.vn/tok_eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJleHAiOiIxNzkyMDkwNTE3Iiwic2lwIjoiIiwicGF0aCI6Ii9saXZlL2Vkcy80NDgvSExTX0NsZWFuX01ITl8ycy8iLCJzZXNzaW9uX2Nkbl9pZCI6ImZmMjZlNDVlNjVjN2I3MTMiLCJzZXNzaW9uX2lkIjoiIiwiY2xpZW50X2lkIjoiIiwiZGV2aWNlX2lkIjoiIiwibWF4X3Nlc3Npb25zIjowLCJzZXNzaW9uX2R1cmF0aW9uIjowLCJ1cmwiOiJodHRwczovLzE3Mi4yNC4xNzMuMTk2Iiwic2Vzc2lvbl90aW1lb3V0IjowLCJhdWQiOiIxNDUiLCJzb3VyY2VzIjpbMzMyLDQ4OCw0OTEsNDk1XX0=.4KI7WniF8Bnz8w_gItuOmIkHxki-NjcIwh7fAWBnRhIRAxBm1Voz9Ti6YA-ONgIa7Pld0nNTZgt25ieJdDdJyg==/live/eds/448/HLS_Clean_MHN_2s/index.m3u8?uid=171.239.223.97
+https://freem3u.xyz/api/live/play.m3u8?vid=9951
 
 #--------------------VTVCAB--------------------------#
 #EXTINF:-1 tvg-id="onviegiaitri" group-title="VTVcab" tvg-logo="https://i.imgur.com/7GSKm46.png", ON Việt Giải Trí
@@ -639,6 +635,10 @@ https://live.pdtvhd.com/hls/btvhd.m3u8
 https://live.msjtv.com/live/streams/playlist.m3u8
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/L8Q80zJw/unnamed.png" group-title="Cambodia", Film khmer
 https://ip.pdtvhd.com/live/streams/SastraFilm.m3u8
+#EXTINF:-1 tvg-logo="https://i.postimg.cc/43BNjghF/New-Project-(1).png" group-title="Cambodia", ppctv6
+https://ip.pdtvhd.com/Khmer/streams/PDTVHDMovie.m3u8
+#EXTINF:-1 tvg-id="FreshNews.kh" tvg-logo="https://i.imgur.com/bV6sawt.png" group-title="Cambodia",Fresh News (720p)
+http://streaming.freshnewsasia.com:1935/live/myStream/playlist.m3u8
 
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/1z4f9Wxr/18.png" group-title="Cambodia",TVB khmer
 #https://cdn.pdtvhd.com/live/streams/Tvbhd.m3u8
@@ -653,10 +653,6 @@ https://live.happywatch99.com/ccochdtv/0c00b89a106bb365ec031b28fa3ae499.sdp/play
 https://live.happywatch99.com/shshdtv/0c00b89a106bb365ec031b28fa3ae499.sdp/playlist.m3u8
 ###EXTINF:-1 tvg-logo="https://i.imgur.com/lrI4Gf9.png"Cambodia",Bayon TV (720p)
 ##http://stream.mekongtv.net:8989/livebayontv/bayontvhd.stream/playlist.m3u8
-
-
-#EXTINF:-1 tvg-id="FreshNews.kh" tvg-logo="https://i.imgur.com/bV6sawt.png" group-title="Cambodia",Fresh News (720p)
-http://streaming.freshnewsasia.com:1935/live/myStream/playlist.m3u8
 
 #EXTINF:-1 tvg-id="(no tvg-id)" tvg-name="CTN" tvg-logo="https://i.imgur.com/r523kOq.png" group-title="Cambodia",CTN 
 #https://live.happywatch99.com/ctnhdtv/c83cc584a878608f6b36a9717bd7a8ab.sdp/playlist.m3u8
@@ -682,9 +678,7 @@ https://restream.pdtvhd.com/memfs/a36ec7de-0eb3-45e2-b1d0-be6dae9338fb.m3u8
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/0yMnH1Zm/9.png" group-title="Cambodia", Comedy
 https://ip.pdtvhd.com/Khmer/streams/Comedy.m3u8
 
-#EXTINF:-1 tvg-logo="https://i.postimg.cc/43BNjghF/New-Project-(1).png" group-title="Cambodia", ppctv6
-#https://ip.pdtvhd.com/Sports/streams/Chinese.m3u8
-https://stream.pdtvhd.com/live/streams/PDTVHDMusic.m3u8
+
 
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/3Nd17P5P/cnc.jpg" group-title="Cambodia",CNC
 https://ip.pdtvhd.com/Sports/streams/CNCHD.m3u8
