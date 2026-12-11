@@ -1,8 +1,7 @@
 #EXTM3U url-tvg="https://lichphatsong.io.vn/epg.xml"
 #-----------------------Truyền Hình------------------------------#
 #EXTINF:-1 tvg-id="vtv1hd" group-title="📺 VTV" group-logo="https://i.imgur.com/NB53sZL.png" tvg-logo="https://i.imgur.com/EHjW7mC.png",VTV1 HD
-#https://vips-livecdn.fptplay.net/live/media/vtv1/live247-hls-avc/vtv1-avc1_5600000=10000-mp4a_131600=20000.m3u8
-https://vmttv.dpdns.org/tv360/?id=vtv1
+https://freem3u.xyz/api/live/play.m3u8?vid=2
 #EXTINF:-1 tvg-id="vtv2hd" group-title="📺 VTV" tvg-logo="https://i.imgur.com/urCWISb.png",VTV2 HD
 #https://vips-livecdn.fptplay.net/live/media/vtv2/live247-hls-avc/vtv2-avc1_5600000=10000-mp4a_131600=20000.m3u8
 https://vmttv.dpdns.org/tv360/?id=vtv2
@@ -588,21 +587,25 @@ https://639bc5877c5fe.streamlock.net/tv5hdlive/tv5hdlive/playlist.m3u8
 #--------------------KHMER--------------------------#
 #EXTINF: -1 tvg-id="ApsaraTV11.kh" tvg-logo="https://i.imgur.com/9wJe71I.png" group-title="Cambodia", ApsaraTV11
 https://live.ams.com.kh/app/stream/playlist.m3u8
+#EXTINF:-1 tvg-id="SEATV.kh" tvg-logo="https://i.imgur.com/oZPorvg.png" group-title="Cambodia",SEATV (1080p)
+https://seatv.netlinkbroadcaster.com/hls/test.m3u8
+#EXTINF:-1 tvg-id="TVK2.kh" tvg-logo="https://i.postimg.cc/9FWD6GSM/2222.png" group-title="Cambodia",TVK 2 (720p)
+https://live.kh.malimarcdn.com/live/tvk2.stream/playlist.m3u8
+#EXTINF:-1 tvg-id="TVK.kh" tvg-logo="https://i.postimg.cc/xds5mfzX/kkkk.png" group-title="Cambodia",TVK (720p)
+https://live.kh.malimarcdn.com/live/tvk.stream/playlist.m3u8
+#http://43.245.34.8:9000/OneTV/TVK.m3u8
+#EXTINF:-10 tvg-id="BayonTV.kh" tvg-name="Bayon TV (720p)" tvg-logo="https://i.imgur.com/lrI4Gf9.png" group-title=" Cambodia",Bayon TV (720p)
+http://stream.mekongtv.net:8989/livebayontv/bayontvhd.stream/playlist.m3u8
 #EXTINF:-1 tvg-name="Kênh 18 KhmerTV" tvg-logo="https://i.postimg.cc/mDjv1Krj/1.png" group-title="Cambodia", KhmerTV
 https://livefta.malimarcdn.com/ftaedge00/khmertv2020.stream/chunklist.m3u8
 #EXTINF:-1 tvg-name="Kênh 19 NetLink TV" tvg-logo="https://netlinkbroadcaster.com/wp-content/uploads/2025/03/broadcasting_Service.webp" group-title="Cambodia", NetLink TV
 https://netlink.netlinkbroadcaster.com/hls/test.m3u8
 #EXTINF:-1 tvg-name="Kênh 20 MOI TV" tvg-logo="https://imgur.com/PSdMe2m.jpg" group-title="Cambodia", MOI TV
-http://202.62.56.22:8080/hls/MOITV.m3u8
+https://stream.moi-tv.net/hls/MOITV/manifest.m3u8
 #EXTINF:-1 tvg-name="Kênh 24 Phim hoạt hình Metfone" tvg-logo="https://img-evg4.tv360.metfone.com.kh/vtc-image/2024/02/16/18/1708082997435/fdcf1f1a18d7_640_360.png" group-title="Cambodia", Metfone Anime
 https://live-evg3.tv360.metfone.com.kh/live_hq/14_metfone_cartoon/chunks.m3u8
 #EXTINF:-1 tvg-name="Kênh 25 Metfone Film" tvg-logo="https://img-evg4.tv360.metfone.com.kh/vtc-image/2024/02/16/15/1708072464939/777718d546a3_640_360.png" group-title="Cambodia", Metfone Film
 https://live-evg3.tv360.metfone.com.kh/live_hq/13_metfone_film/chunks.m3u8
-#EXTINF:-1 tvg-logo="https://i.postimg.cc/1z4f9Wxr/18.png" group-title="Cambodia",TVB khmer
-#https://cdn.pdtvhd.com/live/streams/Tvbhd.m3u8
-https://stream.pdtvhd.com/live/streams/TVBhd.m3u8
-#EXTINF:0 tvg-country="KH" tvg-logo="https://i.imgur.com/rnV0Ui1.png" group-title="Cambodia",WIKI TV
-http://206.189.93.160:1935/live/myStream_720p/chunklist.m3u8
 #EXTINF:-1 tvg-id="CTV8HD.kh@SD" tvg-logo="https://i.imgur.com/yrdr4Po.png" group-title="Cambodia",CTV8 HD
 #https://server.dtvhd.com/memfs/92d5968d-1b58-486d-a1ba-7b5a3f21c16c.m3u8
 #https://ip.pdtvhd.com/Khmer/streams/CTV8HD.m3u8
@@ -610,45 +613,16 @@ https://live.pdtvhd.com/hls/ctv8hd.m3u8
 #EXTINF:-1 tvg-id="CTV9.kh" tvg-logo="https://i.imgur.com/jgVJt2G.png" group-title="Cambodia",CTV 9
 http://43.252.18.195:5080/live/streams/ctv9_hd_playlist.m3u8
 #https://stream.pdtvhd.com/live/streams/ctv9_hd_playlist.m3u8
-
-#EXTINF:-1 tvg-logo="https://i.postimg.cc/9Qd25Zg6/13.png" group-title="Cambodia", Chamber TV
-https://live.happywatch99.com/ccochdtv/0c00b89a106bb365ec031b28fa3ae499.sdp/playlist.m3u8
-
-#EXTINF:-1 tvg-logo="https://i.postimg.cc/DZ9F36FV/14.png" group-title="Cambodia", SPM TV
-https://live.happywatch99.com/shshdtv/0c00b89a106bb365ec031b28fa3ae499.sdp/playlist.m3u8
-###EXTINF:-1 tvg-logo="https://i.imgur.com/lrI4Gf9.png"Cambodia",Bayon TV (720p)
-##http://stream.mekongtv.net:8989/livebayontv/bayontvhd.stream/playlist.m3u8
-#EXTINF:-10 tvg-id="BayonTV.kh" tvg-name="Bayon TV (720p)" tvg-logo="https://i.imgur.com/lrI4Gf9.png" group-title=" Cambodia",Bayon TV (720p)
-http://stream.mekongtv.net:8989/livebayontv/bayontvhd.stream/playlist.m3u8
-
-#EXTINF:-1 tvg-id="FreshNews.kh" tvg-logo="https://i.imgur.com/bV6sawt.png" group-title="Cambodia",Fresh News (720p)
-http://streaming.freshnewsasia.com:1935/live/myStream/playlist.m3u8
-
-#EXTINF:-1 tvg-id="SEATV.kh" tvg-logo="https://i.imgur.com/oZPorvg.png" group-title="Cambodia",SEATV (1080p)
-https://seatv.netlinkbroadcaster.com/hls/test.m3u8
-
 #EXTINF:-1 tvg-id="TV5Cambodia.kh" tvg-logo="https://i.imgur.com/iMZLyoX.png" group-title="Cambodia",TV5 Cambodia
-#https://wwkhhome.wewatch.asia/nl.m3u8?id=TV5
-#https://myip.pdtvhd.com/LiveApp/streams/TV5HD.m3u8
 https://stream.pdtvhd.com/live/streams/ctv5.m3u8
-
-#EXTINF:-1 tvg-id="TVK2.kh" tvg-logo="https://i.postimg.cc/9FWD6GSM/2222.png" group-title="Cambodia",TVK 2 (720p)
-https://live.kh.malimarcdn.com/live/tvk2.stream/playlist.m3u8
-#EXTINF:-1 tvg-id="TVK.kh" tvg-logo="https://i.postimg.cc/xds5mfzX/kkkk.png" group-title="Cambodia",TVK (720p)
-https://live.kh.malimarcdn.com/live/tvk.stream/playlist.m3u8
-#http://43.245.34.8:9000/OneTV/TVK.m3u8
-
-#EXTINF:-1 tvg-id="(no tvg-id)" tvg-name="CTN" tvg-logo="https://i.imgur.com/r523kOq.png" group-title="Cambodia",CTN 
-#https://live.happywatch99.com/ctnhdtv/c83cc584a878608f6b36a9717bd7a8ab.sdp/playlist.m3u8
-https://ip.pdtvhd.com/Khmer/streams/CTNHD.m3u8
-#EXTINF:-1 tvg-id="(no tvg-id)" tvg-name="MYTV" tvg-logo="https://www.cnc.com.kh/pnew/logo/mytv.png" group-title="Cambodia",MYTV 
-##https://live.happywatch99.com/mytvhdtv/c83cc584a878608f6b36a9717bd7a8ab.sdp/playlist.m3u8
-##https://cdnssc.wewatch.asia/b3A9WTJsa1BUQTRNVGRHT1RVMU4wUXhRVFJHUkVRNU9URTJOVEV6TkRaQk5qY3dOakV4Sm5OMFBXeHBkbVVtYzNSNVBXaHNjdyUzZCUzZCZ0b2s9Njk3YmU0ODE1ZWNiNjc2ZjBhNjk2ZTNjNzZhMWRiM2U2YTA5YzYyOCZkZXZpZD1kY2ZhZWZhNzNhNjM4ZGZhMmNjZGM2M2VmNzUyZTVjNw%3D%3D/master.m3u8
-#EXTINF:-17 player-buffer="50" tvg-id="MyTV.kh" tvg-name="MyTV (1080p)" tvg-logo="https://www.cnc.com.kh/pnew/logo/mytv.png" group-title=" Cambodia",MyTV (1080p)
-https://cdnssc.wewatch.asia/b3A9WTJsa1BUQTRNVGRHT1RVMU4wUXhRVFJHUkVRNU9URTJOVEV6TkRaQk5qY3dOakV4Sm5OMFBXeHBkbVVtYzNSNVBXaHNjdyUzZCUzZCZ0b2s9Njk3YmU0ODE1ZWNiNjc2ZjBhNjk2ZTNjNzZhMWRiM2U2YTA5YzYyOCZkZXZpZD1kY2ZhZWZhNzNhNjM4ZGZhMmNjZGM2M2VmNzUyZTVjNw%3D%3D/master.m3u8
-#EXTINF:-20 tvg-id="MyTV.kh" tvg-name="MyTV (576p)" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/e/e9/HangMeasTV2013.svg/revision/latest/scale-to-width-down/250?cb=20240220162432" group-title=" Cambodia",Hang Meas HDTV
-http://tv.cootel.com.kh:8077/streams/d/MyTV/playlist.m3u8
-
+#EXTINF:-1 tvg-logo="https://i.postimg.cc/vTyPFx1b/4.png" group-title="Cambodia", ARDB TV
+https://ardbtv.ardb.com.kh:8443/tv-live/tv-online.m3u8
+#EXTINF:-1 tvg-logo="http://mekongtv.net/images/logo.png" group-title="Cambodia",MekongTV
+#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 Edg/151.0.0.0
+#EXTVLCOPT:http-user-referer=https://www.mekongtv.net/
+https://stream.mekongtv.net/livemp4/mekongnet.stream/playlist.m3u8?mtvstarttime=0&mtvendtime=1792141798&mtvhash=5M5w3hVf-ifc8ProGGqrdaXOFY9cK8kvk4j0kb3g1Dg=
+#EXTINF:-1 tvg-logo="https://i.postimg.cc/DwGTZj30/NTV.png" group-title="Cambodia", NTV
+https://cdn.pdtvhd.com/tv360/streams/Ntvhd.m3u8
 #EXTINF:-1 tvg-id="iTVHD.kh@SD" tvg-logo="https://i.imgur.com/qIPvw8N.jpg" group-title="Cambodia",iTV HD
 #https://live.eac-news.com/Khmer/streams/ITVHD.m3u8
 https://live.pdtvhd.com/hls/itvhd.m3u8
@@ -663,6 +637,39 @@ https://stream.pdtvhd.com/LiveApp/streams/Townfullhd.m3u8
 https://live.pdtvhd.com/hls/btvhd.m3u8
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/ZKBq1ncm/logomsj.png" group-title="Cambodia", MSJ TV
 https://live.msjtv.com/live/streams/playlist.m3u8
+#EXTINF:-1 tvg-logo="https://i.postimg.cc/L8Q80zJw/unnamed.png" group-title="Cambodia", Film khmer
+https://ip.pdtvhd.com/live/streams/SastraFilm.m3u8
+
+#EXTINF:-1 tvg-logo="https://i.postimg.cc/1z4f9Wxr/18.png" group-title="Cambodia",TVB khmer
+#https://cdn.pdtvhd.com/live/streams/Tvbhd.m3u8
+https://stream.pdtvhd.com/live/streams/TVBhd.m3u8
+#EXTINF:0 tvg-country="KH" tvg-logo="https://i.imgur.com/rnV0Ui1.png" group-title="Cambodia",WIKI TV
+http://206.189.93.160:1935/live/myStream_720p/chunklist.m3u8
+
+#EXTINF:-1 tvg-logo="https://i.postimg.cc/9Qd25Zg6/13.png" group-title="Cambodia", Chamber TV
+https://live.happywatch99.com/ccochdtv/0c00b89a106bb365ec031b28fa3ae499.sdp/playlist.m3u8
+
+#EXTINF:-1 tvg-logo="https://i.postimg.cc/DZ9F36FV/14.png" group-title="Cambodia", SPM TV
+https://live.happywatch99.com/shshdtv/0c00b89a106bb365ec031b28fa3ae499.sdp/playlist.m3u8
+###EXTINF:-1 tvg-logo="https://i.imgur.com/lrI4Gf9.png"Cambodia",Bayon TV (720p)
+##http://stream.mekongtv.net:8989/livebayontv/bayontvhd.stream/playlist.m3u8
+
+
+#EXTINF:-1 tvg-id="FreshNews.kh" tvg-logo="https://i.imgur.com/bV6sawt.png" group-title="Cambodia",Fresh News (720p)
+http://streaming.freshnewsasia.com:1935/live/myStream/playlist.m3u8
+
+#EXTINF:-1 tvg-id="(no tvg-id)" tvg-name="CTN" tvg-logo="https://i.imgur.com/r523kOq.png" group-title="Cambodia",CTN 
+#https://live.happywatch99.com/ctnhdtv/c83cc584a878608f6b36a9717bd7a8ab.sdp/playlist.m3u8
+https://ip.pdtvhd.com/Khmer/streams/CTNHD.m3u8
+#EXTINF:-1 tvg-id="(no tvg-id)" tvg-name="MYTV" tvg-logo="https://www.cnc.com.kh/pnew/logo/mytv.png" group-title="Cambodia",MYTV 
+##https://live.happywatch99.com/mytvhdtv/c83cc584a878608f6b36a9717bd7a8ab.sdp/playlist.m3u8
+##https://cdnssc.wewatch.asia/b3A9WTJsa1BUQTRNVGRHT1RVMU4wUXhRVFJHUkVRNU9URTJOVEV6TkRaQk5qY3dOakV4Sm5OMFBXeHBkbVVtYzNSNVBXaHNjdyUzZCUzZCZ0b2s9Njk3YmU0ODE1ZWNiNjc2ZjBhNjk2ZTNjNzZhMWRiM2U2YTA5YzYyOCZkZXZpZD1kY2ZhZWZhNzNhNjM4ZGZhMmNjZGM2M2VmNzUyZTVjNw%3D%3D/master.m3u8
+#EXTINF:-17 player-buffer="50" tvg-id="MyTV.kh" tvg-name="MyTV (1080p)" tvg-logo="https://www.cnc.com.kh/pnew/logo/mytv.png" group-title=" Cambodia",MyTV (1080p)
+https://cdnssc.wewatch.asia/b3A9WTJsa1BUQTRNVGRHT1RVMU4wUXhRVFJHUkVRNU9URTJOVEV6TkRaQk5qY3dOakV4Sm5OMFBXeHBkbVVtYzNSNVBXaHNjdyUzZCUzZCZ0b2s9Njk3YmU0ODE1ZWNiNjc2ZjBhNjk2ZTNjNzZhMWRiM2U2YTA5YzYyOCZkZXZpZD1kY2ZhZWZhNzNhNjM4ZGZhMmNjZGM2M2VmNzUyZTVjNw%3D%3D/master.m3u8
+#EXTINF:-20 tvg-id="MyTV.kh" tvg-name="MyTV (576p)" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/e/e9/HangMeasTV2013.svg/revision/latest/scale-to-width-down/250?cb=20240220162432" group-title=" Cambodia",Hang Meas HDTV
+http://tv.cootel.com.kh:8077/streams/d/MyTV/playlist.m3u8
+
+
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/1XQTKjsZ/15.png" group-title="Cambodia", CATV
 https://live.happywatch99.com/kaahdtv/0c00b89a106bb365ec031b28fa3ae499.sdp/playlist.m3u8
 
@@ -674,19 +681,12 @@ https://ip.pdtvhd.com/Khmer/streams/AGGmovie.m3u8
 https://restream.pdtvhd.com/memfs/a36ec7de-0eb3-45e2-b1d0-be6dae9338fb.m3u8
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/0yMnH1Zm/9.png" group-title="Cambodia", Comedy
 https://ip.pdtvhd.com/Khmer/streams/Comedy.m3u8
-#EXTINF:-1 tvg-logo="https://i.postimg.cc/L8Q80zJw/unnamed.png" group-title="Cambodia", Film khmer
-https://stream.pdtvhd.com/live/streams/SastraFilm.m3u8
+
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/43BNjghF/New-Project-(1).png" group-title="Cambodia", ppctv6
 #https://ip.pdtvhd.com/Sports/streams/Chinese.m3u8
 https://stream.pdtvhd.com/live/streams/PDTVHDMusic.m3u8
-#EXTINF:-1 tvg-logo="http://mekongtv.net/images/logo.png" group-title="Cambodia",MekongTV
-#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 Edg/151.0.0.0
-#EXTVLCOPT:http-user-referer=https://www.mekongtv.net/
-https://stream.mekongtv.net/livemp4/mekongnet.stream/playlist.m3u8?mtvstarttime=0&mtvendtime=1792141798&mtvhash=5M5w3hVf-ifc8ProGGqrdaXOFY9cK8kvk4j0kb3g1Dg=
-#EXTINF:-1 tvg-logo="https://i.postimg.cc/DwGTZj30/NTV.png" group-title="Cambodia", NTV
-https://stream.pdtvhd.com/live/streams/Ntvhd.m3u8
+
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/3Nd17P5P/cnc.jpg" group-title="Cambodia",CNC
 https://ip.pdtvhd.com/Sports/streams/CNCHD.m3u8
-#EXTINF:-1 tvg-logo="https://i.postimg.cc/vTyPFx1b/4.png" group-title="Cambodia", ARDB TV
-https://ardbtv.ardb.com.kh:8443/tv-live/tv-online.m3u8
+
 
