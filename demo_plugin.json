@@ -10,9 +10,9 @@
         "iconUrl": "https://javcc.me/favicon.ico"
     },
     {
-        "id": "123av_lol",
-        "name": "123AV",
-        "version": "1.0.7",
+        "id": "123av",
+        "name": "123AV [XXX]",
+        "version": "1.0.3",
         "baseUrl": "https://123av.lol",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo.js",
         "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png"
