@@ -26,6 +26,15 @@
         "iconUrl": "https://vlxxai.com/phimhay.png"
     },
     {
+     "id": "live18",
+      "name": "Live18 (XXX)",
+      "version": "1.4",
+      "scriptUrl": "https://vx2plugin.alokillgtv.workers.dev/Plugins/xxx/live18_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/live18.png?cache=true",
+      "isVip": false,
+      "openvax": true
+    },
+    {
         "id": "missav_media",
         "name": "MissAV",
         "version": "1.0.1",
