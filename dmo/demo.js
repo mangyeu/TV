@@ -1,26 +1,18 @@
 // =============================================================================
 // GLOBAL DEBUG FLAG - BẬT/TẮT LOG
-// Đặt thành true để bật log, false để tắt
 // =============================================================================
 var DEBUG_MODE = true;
-
-// Prefix cho tất cả log để dễ nhận biết
 var LOG_PREFIX = "[123AV]";
+var DEFAULT_BASE_URL = "https://123av.lol";
 
-/**
- * Hàm log chính - chỉ log khi DEBUG_MODE = true
- * @param {string} level - 'LOG' | 'INFO' | 'WARN' | 'ERROR' | 'STEP' | 'DATA'
- * @param {string} message - Thông điệp
- * @param {any} data - Dữ liệu kèm theo (tùy chọn)
- */
 function _log(level, message, data) {
     if (!DEBUG_MODE) return;
     var timestamp = new Date().toISOString().substring(11, 23);
     var prefix = LOG_PREFIX + "[" + timestamp + "][" + level + "]";
 
-    if (typeof data !== 'undefined') {
+    if (typeof data !== "undefined") {
         var displayData = data;
-        if (typeof data === 'string' && data.length > 500) {
+        if (typeof data === "string" && data.length > 500) {
             displayData = data.substring(0, 500) + "... [TRUNCATED " + data.length + " chars]";
         }
         console.log(prefix, message, displayData);
@@ -49,14 +41,12 @@ function setDebugMode(enabled) {
 // CONFIGURATION & METADATA
 // =============================================================================
 
-var DEFAULT_BASE_URL = "https://123av.lol";
-
 function getManifest() {
     logSection("getManifest()");
     var manifest = {
         "id": "123av",
         "name": "123AV [XXX]",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "baseUrl": DEFAULT_BASE_URL,
         "fallbackUrls": [
             "https://123av.net",
@@ -75,37 +65,34 @@ function getManifest() {
         "debug": DEBUG_MODE,
         "adblock": true
     };
-    logData("Manifest:", manifest);
     return JSON.stringify(manifest);
 }
 
 function getHomeSections() {
     logSection("getHomeSections()");
     var sections = [
-        { slug: 'vi/hot', title: 'Hot & Thịnh Hành', type: 'Horizontal', path: '' },
-        { slug: 'vi/recent', title: 'Mới thêm gần đây', type: 'Horizontal', path: '' },
-        { slug: 'vi/all?sort=today&type=uncensored-leaked', title: 'Xu hướng (Hôm Nay)', type: 'Horizontal', path: '' },
-        { slug: 'vi/all?sort=week&type=uncensored-leaked', title: 'Xu hướng (Tuần Này)', type: 'Horizontal', path: '' },
-        { slug: 'vi/new', title: 'Mới Cập Nhật', type: 'Grid', path: '' }
+        { slug: "vi/hot", title: "Hot & Thịnh Hành", type: "Horizontal", path: "" },
+        { slug: "vi/recent", title: "Mới thêm gần đây", type: "Horizontal", path: "" },
+        { slug: "vi/all?sort=today&type=uncensored-leaked", title: "Xu hướng (Hôm Nay)", type: "Horizontal", path: "" },
+        { slug: "vi/all?sort=week&type=uncensored-leaked", title: "Xu hướng (Tuần Này)", type: "Horizontal", path: "" },
+        { slug: "vi/new", title: "Mới Cập Nhật", type: "Grid", path: "" }
     ];
-    logData("Số lượng home sections: " + sections.length, sections);
     return JSON.stringify(sections);
 }
 
 function getPrimaryCategories() {
     logSection("getPrimaryCategories()");
     var categories = [
-        { name: 'Mới cập nhật', slug: 'vi/new' },
-        { name: 'Thịnh hành', slug: 'vi/hot' },
-        { name: 'Mới thêm gần đây', slug: 'vi/recent' },
-        { name: 'Xu hướng (Hôm Nay)', slug: 'vi/all?sort=today&type=uncensored-leaked' },
-        { name: 'Xu hướng (Tuần Này)', slug: 'vi/all?sort=week&type=uncensored-leaked' },
-        { name: 'Thể loại', slug: 'vi/genres' },
-        { name: 'Diễn viên', slug: 'vi/actresses' },
-        { name: 'Nhà sản xuất', slug: 'vi/makers' },
-        { name: 'Loạt phim (Series)', slug: 'vi/series' }
+        { name: "Mới cập nhật", slug: "vi/new" },
+        { name: "Thịnh hành", slug: "vi/hot" },
+        { name: "Mới thêm gần đây", slug: "vi/recent" },
+        { name: "Xu hướng (Hôm Nay)", slug: "vi/all?sort=today&type=uncensored-leaked" },
+        { name: "Xu hướng (Tuần Này)", slug: "vi/all?sort=week&type=uncensored-leaked" },
+        { name: "Thể loại", slug: "vi/genres" },
+        { name: "Diễn viên", slug: "vi/actresses" },
+        { name: "Nhà sản xuất", slug: "vi/makers" },
+        { name: "Loạt phim (Series)", slug: "vi/series" }
     ];
-    logData("Số lượng categories: " + categories.length, categories);
     return JSON.stringify(categories);
 }
 
@@ -113,10 +100,10 @@ function getFilterConfig() {
     logSection("getFilterConfig()");
     var config = {
         sort: [
-            { name: 'Mới nhất', value: 'new' },
-            { name: 'Hôm nay', value: 'today' },
-            { name: 'Tuần này', value: 'week' },
-            { name: 'Tháng này', value: 'month' }
+            { name: "Mới nhất", value: "new" },
+            { name: "Hôm nay", value: "today" },
+            { name: "Tuần này", value: "week" },
+            { name: "Tháng này", value: "month" }
         ],
         category: [
             { name: "Tất cả thể loại", value: "vi/genres" },
@@ -128,12 +115,11 @@ function getFilterConfig() {
             { name: "Loạt phim (Series)", value: "vi/series" }
         ]
     };
-    logData("Filter config:", config);
     return JSON.stringify(config);
 }
 
 // =============================================================================
-// UTILITY FUNCTIONS
+// UTILITY & HELPER FUNCTIONS
 // =============================================================================
 
 var PluginUtils = {
@@ -163,8 +149,8 @@ var PluginUtils = {
 
     getMeta: function(html, property) {
         if (!html || !property) return "";
-        var regex1 = new RegExp('(?:property|name)=["\']' + property + '["\'][^>]*content=(["\'])(.*?)\\1', 'i');
-        var regex2 = new RegExp('content=(["\'])(.*?)\\1[^>]*(?:property|name)=["\']' + property + '["\']', 'i');
+        var regex1 = new RegExp('(?:property|name)=["\']' + property + '["\'][^>]*content=(["\'])(.*?)\\1', "i");
+        var regex2 = new RegExp('content=(["\'])(.*?)\\1[^>]*(?:property|name)=["\']' + property + '["\']', "i");
         var match = html.match(regex1) || html.match(regex2);
         return match ? match[2] : "";
     },
@@ -186,14 +172,14 @@ var PluginUtils = {
 
         if ($el && typeof $el.find === "function") {
             var img = $el.find(".card__poster img, .featured__poster img, img").first();
-            if (img && img.length > 0) {
+            if (img && img.length > 0 && typeof img.attr === "function") {
                 poster =
-                    (typeof img.attr === "function" && (
-                        img.attr("data-src") ||
-                        img.attr("data-original") ||
-                        img.attr("data-lazy-src") ||
-                        img.attr("src")
-                    )) || "";
+                    img.attr("data-src") ||
+                    img.attr("data-original") ||
+                    img.attr("data-lazy-src") ||
+                    img.attr("data-thumb") ||
+                    img.attr("src") ||
+                    "";
             }
 
             if (!poster) {
@@ -211,7 +197,7 @@ var PluginUtils = {
 
         if (!poster && itemHtml) {
             var m =
-                itemHtml.match(/<img[^>]+(?:data-src|data-original|data-lazy-src|src)=["']([^"']+)["']/i) ||
+                itemHtml.match(/<img[^>]+(?:data-src|data-original|data-lazy-src|data-thumb|src)=["']([^"']+)["']/i) ||
                 itemHtml.match(/data-bg=["']([^"']+)["']/i) ||
                 itemHtml.match(/background-image\s*:\s*url\(['"]?([^'")]+)['"]?\)/i);
             if (m) poster = m[1];
@@ -245,21 +231,17 @@ var PluginUtils = {
     },
 
     detectLanguage: function($element, href, title, cardHtml) {
-        if (href && href.indexOf('uncensored') !== -1) return 'Uncensored';
-        if (title && title.toLowerCase().indexOf('uncensored') !== -1) return 'Uncensored';
+        if (href && href.indexOf("uncensored") !== -1) return "Uncensored";
+        if (title && title.toLowerCase().indexOf("uncensored") !== -1) return "Uncensored";
         var $el = PluginUtils.wrapNode($element);
         if ($el && typeof $el.attr === "function") {
             var cardClass = $el.attr("class") || "";
-            if (cardClass.toLowerCase().indexOf('uncensored') !== -1) return 'Uncensored';
+            if (cardClass.toLowerCase().indexOf("uncensored") !== -1) return "Uncensored";
         }
-        if (cardHtml && cardHtml.toLowerCase().indexOf('uncensored') !== -1) return 'Uncensored';
-        return 'Censored';
+        if (cardHtml && cardHtml.toLowerCase().indexOf("uncensored") !== -1) return "Uncensored";
+        return "Censored";
     }
 };
-
-// =============================================================================
-// HELPER FUNCTIONS
-// =============================================================================
 
 function getQueryParam(urlStr, key) {
     if (!urlStr || !key) return null;
@@ -298,7 +280,7 @@ function decodePlayerJson(escapedStr) {
     try {
         var cleanStr = String(escapedStr).replace(/\\u([0-9a-fA-F]{4})/g, function(match, grp) {
             return String.fromCharCode(parseInt(grp, 16));
-        }).replace(/\\/g, '');
+        }).replace(/\\/g, "");
         return JSON.parse(cleanStr);
     } catch (e) {
         logError("decodePlayerJson thất bại", e.message);
@@ -315,7 +297,7 @@ function getMeta(html, property) {
 }
 
 // =============================================================================
-// X-DATA PARSER & STREAM FETCHER
+// STREAM EXTRACTION CORE (GIỮ NGUYÊN CẤU TRÚC LẤY LUỒNG PHÁT)
 // =============================================================================
 
 function extractPlayerDataFromXData(html) {
@@ -340,8 +322,8 @@ function extractPlayerDataFromXData(html) {
         var jsonStr = playerMatch[1]
             .replace(/\\"/g, '"')
             .replace(/\\'/g, "'")
-            .replace(/\\\\/g, '\\')
-            .replace(/\\\//g, '/')
+            .replace(/\\\\/g, "\\")
+            .replace(/\\\//g, "/")
             .replace(/\\u([0-9a-fA-F]{4})/g, function(match, hex) {
                 return String.fromCharCode(parseInt(hex, 16));
             });
@@ -383,14 +365,14 @@ function fetchStreamDataAdvanced(hashId, poster) {
     var result = { stream: null, vtt: null, poster: null };
 
     var endpoints = [
-        'https://javplayer.cc/stream',
-        'https://stream.javplayer.cc/stream'
+        "https://javplayer.cc/stream",
+        "https://stream.javplayer.cc/stream"
     ];
 
     for (var i = 0; i < endpoints.length; i++) {
         try {
-            var url = endpoints[i] + '?id=' + encodeURIComponent(hashId);
-            if (poster) url += '&poster=' + encodeURIComponent(poster);
+            var url = endpoints[i] + "?id=" + encodeURIComponent(hashId);
+            if (poster) url += "&poster=" + encodeURIComponent(poster);
 
             var response = httpRequest(url, {
                 method: "GET",
@@ -402,7 +384,7 @@ function fetchStreamDataAdvanced(hashId, poster) {
 
             if (response && response.isSuccessful && response.status === 200) {
                 var data = JSON.parse(response.body);
-                if (data && data.status === 'ok' && data.media && data.media.stream) {
+                if (data && data.status === "ok" && data.media && data.media.stream) {
                     result.stream = data.media.stream;
                     result.vtt = data.media.vtt || null;
                     result.poster = data.media.poster || poster || null;
@@ -419,14 +401,11 @@ function fetchStreamDataAdvanced(hashId, poster) {
 }
 
 // =============================================================================
-// URL GENERATION
+// URL BUILDERS
 // =============================================================================
 
 function getUrlList(slug, filtersJson) {
     logSection("getUrlList()");
-    logInfo("Input slug: " + slug);
-    logInfo("Input filtersJson: " + filtersJson);
-
     var filters = {};
     try {
         filters = JSON.parse(filtersJson || "{}");
@@ -435,11 +414,8 @@ function getUrlList(slug, filtersJson) {
     }
 
     var rawSlug = String(slug || "vi/new").trim();
-    if (/^https?:\/\//i.test(rawSlug)) {
-        return rawSlug;
-    }
+    if (/^https?:\/\//i.test(rawSlug)) return rawSlug;
 
-    // Tách query có sẵn nếu slug chứa '?' (ví dụ vi/all?sort=today&type=uncensored-leaked)
     var existingQuery = "";
     var qIdx = rawSlug.indexOf("?");
     if (qIdx >= 0) {
@@ -454,9 +430,7 @@ function getUrlList(slug, filtersJson) {
     }
 
     var params = [];
-    if (existingQuery) {
-        params.push(existingQuery);
-    }
+    if (existingQuery) params.push(existingQuery);
 
     var page = filters.page || 1;
     if (existingQuery.indexOf("page=") === -1) {
@@ -469,15 +443,14 @@ function getUrlList(slug, filtersJson) {
 
     if (filters.sort) {
         var sortMap = {
-            'new': 'release_date',
-            'today': 'today_views',
-            'week': 'weekly_views',
-            'month': 'monthly_views',
-            'views': 'total_views',
-            'rating': 'rating'
+            "new": "release_date",
+            "today": "today_views",
+            "week": "weekly_views",
+            "month": "monthly_views",
+            "views": "total_views",
+            "rating": "rating"
         };
-        var sortValue = sortMap[filters.sort] || filters.sort;
-        params.push("sort=" + encodeURIComponent(sortValue));
+        params.push("sort=" + encodeURIComponent(sortMap[filters.sort] || filters.sort));
     }
 
     if (filters.keyword) params.push("keyword=" + encodeURIComponent(filters.keyword));
@@ -485,9 +458,7 @@ function getUrlList(slug, filtersJson) {
     if (filters.maker) params.push("maker=" + encodeURIComponent(filters.maker));
     if (filters.series) params.push("series=" + encodeURIComponent(filters.series));
 
-    var finalUrl = DEFAULT_BASE_URL + "/" + cleanPath + (params.length ? "?" + params.join("&") : "");
-    logInfo("✓ URL cuối cùng: " + finalUrl);
-    return finalUrl;
+    return DEFAULT_BASE_URL + "/" + cleanPath + (params.length ? "?" + params.join("&") : "");
 }
 
 function getUrlSearch(keyword, filtersJson) {
@@ -504,18 +475,16 @@ function getUrlSearch(keyword, filtersJson) {
 
     if (filters.sort) {
         var sortMap = {
-            'new': 'release_date',
-            'today': 'today_views',
-            'week': 'weekly_views',
-            'month': 'monthly_views',
-            'views': 'total_views'
+            "new": "release_date",
+            "today": "today_views",
+            "week": "weekly_views",
+            "month": "monthly_views",
+            "views": "total_views"
         };
         url += "&sort=" + encodeURIComponent(sortMap[filters.sort] || filters.sort);
     }
 
     if (filters.type) url += "&type=" + encodeURIComponent(filters.type);
-
-    logInfo("✓ URL search: " + url);
     return url;
 }
 
@@ -524,9 +493,7 @@ function getUrlDetail(slug, datasend) {
     if (datasend) {
         try {
             var data = JSON.parse(datasend);
-            if (data && data.id) {
-                return datasend;
-            }
+            if (data && data.id) return datasend;
         } catch (e) {}
     }
 
@@ -543,27 +510,16 @@ function getUrlDetail(slug, datasend) {
     return DEFAULT_BASE_URL + "/vi/v/" + clean;
 }
 
-function getUrlCategories() {
-    return DEFAULT_BASE_URL + "/vi/genres";
-}
-
-function getUrlCountries() {
-    return "";
-}
-
-function getUrlYears() {
-    return "";
-}
+function getUrlCategories() { return DEFAULT_BASE_URL + "/vi/genres"; }
+function getUrlCountries()  { return ""; }
+function getUrlYears()      { return ""; }
 
 // =============================================================================
-// LIST & MENU PARSER
+// LIST, DETAIL & STREAM PARSERS
 // =============================================================================
 
 function parseListResponse(html, apiUrl, datasend) {
     logSection("parseListResponse()");
-    logInfo("API URL: " + apiUrl);
-    logInfo("HTML length: " + (html ? html.length : 0));
-
     var items = [];
     if (!html) {
         return JSON.stringify({
@@ -573,17 +529,10 @@ function parseListResponse(html, apiUrl, datasend) {
     }
 
     var $doc = _$(html);
+    var isActressesPage = $doc.find("a[href*='/actresses/']").length > 10 && html.indexOf("Actresses") !== -1;
+    var isAllGenresPage = html.indexOf("/vi/genres/") !== -1 && html.indexOf("Genres") !== -1 && html.indexOf('title="Genres"') === -1;
 
-    var isActressesPage = $doc.find("a[href*='/actresses/']").length > 10 &&
-        html.indexOf('Actresses') !== -1;
-
-    var isAllGenresPage = html.indexOf('/vi/genres/') !== -1 &&
-        html.indexOf('Genres') !== -1 &&
-        html.indexOf('title="Genres"') === -1;
-
-    // 1. Parse trang diễn viên
     if (isActressesPage) {
-        logStep("Parse trang DIỄN VIÊN");
         $doc.find("a[href*='/actresses/']").each(function() {
             var $a = PluginUtils.wrapNode(this);
             var href = $a.attr("href") || "";
@@ -591,14 +540,13 @@ function parseListResponse(html, apiUrl, datasend) {
             if (!slugMatch) return;
 
             var name = cleanText($a.text());
-            if (!name || name.length < 2 || /^\d+/.test(name) || name.indexOf('.') !== -1) return;
+            if (!name || name.length < 2 || /^\d+/.test(name) || name.indexOf(".") !== -1) return;
 
             var slug = "vi/actresses/" + slugMatch[1];
             var exists = false;
             for (var i = 0; i < items.length; i++) {
                 if (items[i].id === slug) { exists = true; break; }
             }
-
             if (!exists) {
                 var poster = PluginUtils.extractPosterUrl("", $a.parent(), DEFAULT_BASE_URL);
                 items.push({
@@ -615,23 +563,20 @@ function parseListResponse(html, apiUrl, datasend) {
                 });
             }
         });
-
         return JSON.stringify({
             items: items,
             pagination: { currentPage: 1, totalPages: 1, totalItems: items.length, itemsPerPage: 20 }
         });
     }
 
-    // 2. Parse trang thể loại
     if (isAllGenresPage) {
-        logStep("Parse trang THỂ LOẠI");
         $doc.find("a[href*='/genres/']").each(function() {
             var $a = PluginUtils.wrapNode(this);
             var href = $a.attr("href") || "";
             var slugMatch = href.match(/\/genres\/([^"/?#]+)/i);
             if (!slugMatch) return;
 
-            var name = cleanText($a.text()).replace(/\d+,\d+|\d+/g, '').trim();
+            var name = cleanText($a.text()).replace(/\d+,\d+|\d+/g, "").trim();
             if (!name || name.length < 2) return;
 
             var slug = "vi/genres/" + slugMatch[1];
@@ -639,7 +584,6 @@ function parseListResponse(html, apiUrl, datasend) {
             for (var i = 0; i < items.length; i++) {
                 if (items[i].id === slug) { exists = true; break; }
             }
-
             if (!exists) {
                 var poster = PluginUtils.extractPosterUrl("", $a.parent(), DEFAULT_BASE_URL);
                 items.push({
@@ -656,23 +600,15 @@ function parseListResponse(html, apiUrl, datasend) {
                 });
             }
         });
-
         return JSON.stringify({
             items: items,
             pagination: { currentPage: 1, totalPages: 1, totalItems: items.length, itemsPerPage: 20 }
         });
     }
 
-    // 3. Parse danh sách phim / menu
-    logStep("Parse danh sách PHIM");
-    var cardCount = 0;
-    var skippedCount = 0;
-
     $doc.find(".card, .featured").each(function() {
-        cardCount++;
         var $card = PluginUtils.wrapNode(this);
         var cardHtml = (typeof $card.html === "function") ? ($card.html() || "") : "";
-
         var href = "";
         var slug = "";
 
@@ -692,24 +628,16 @@ function parseListResponse(html, apiUrl, datasend) {
             }
         }
 
-        if (!slug) {
-            skippedCount++;
-            return;
-        }
+        if (!slug) return;
 
-        // Lấy title
         var title = "";
         if (bodyLink && bodyLink.length > 0 && typeof bodyLink.text === "function") {
             title = bodyLink.text().trim();
         }
-
         if (!title || title === "0" || /^\d+$/.test(title)) {
             var titleEl = $card.find(".card__title, .featured__title, h3, h2").first();
-            if (titleEl && titleEl.length > 0 && typeof titleEl.text === "function") {
-                title = titleEl.text().trim();
-            }
+            if (titleEl && titleEl.length > 0 && typeof titleEl.text === "function") title = titleEl.text().trim();
         }
-
         if (!title || title === "0" || /^\d+$/.test(title)) {
             var bodyEl = $card.find(".card__body, .featured__body").first();
             if (bodyEl && bodyEl.length > 0 && typeof bodyEl.text === "function") {
@@ -718,43 +646,29 @@ function parseListResponse(html, apiUrl, datasend) {
                 title = lastNewLine > 0 ? bodyText.substring(0, lastNewLine).trim() : bodyText;
             }
         }
-
         if (!title || title === "0" || /^\d+$/.test(title)) {
             var img = $card.find(".card__poster img, .featured__poster img, img").first();
-            if (img && img.length > 0 && typeof img.attr === "function") {
-                title = img.attr("alt") || "";
-            }
+            if (img && img.length > 0 && typeof img.attr === "function") title = img.attr("alt") || "";
         }
-
         if (!title || title === "0" || /^\d+$/.test(title)) {
             title = slug.replace("vi/v/", "").replace(/-/g, " ");
         }
-
         title = cleanText(title);
 
-        // Lấy poster & previewUrl
         var poster = PluginUtils.extractPosterUrl(cardHtml, $card, DEFAULT_BASE_URL);
         var previewUrl = PluginUtils.extractPreviewUrl(cardHtml, $card, DEFAULT_BASE_URL);
-        if (!poster && previewUrl) {
-            poster = previewUrl;
-        }
+        if (!poster && previewUrl) poster = previewUrl;
 
-        // Duration & views
         var duration = "";
         var durEl = $card.find(".card__dur, .featured__dur").first();
-        if (durEl && durEl.length > 0 && typeof durEl.text === "function") {
-            duration = durEl.text().trim();
-        }
+        if (durEl && durEl.length > 0 && typeof durEl.text === "function") duration = durEl.text().trim();
 
         var views = "";
         var viewsEl = $card.find(".card__views, .featured__views").first();
-        if (viewsEl && viewsEl.length > 0 && typeof viewsEl.text === "function") {
-            views = viewsEl.text().trim();
-        }
+        if (viewsEl && viewsEl.length > 0 && typeof viewsEl.text === "function") views = viewsEl.text().trim();
 
         var lang = PluginUtils.detectLanguage($card, href, title, cardHtml);
-        var quality = lang === 'Uncensored' ? "K.K.Duyệt" : "HD";
-
+        var quality = lang === "Uncensored" ? "K.K.Duyệt" : "HD";
         var description = "";
         if (duration) description += "⏱ " + duration;
         if (views) description += (description ? " | " : "") + "👁 " + views;
@@ -773,14 +687,8 @@ function parseListResponse(html, apiUrl, datasend) {
         });
     });
 
-    logInfo("✓ Card tìm thấy: " + cardCount + " | Parse thành công: " + items.length + " | Bỏ qua: " + skippedCount);
-    if (items.length > 0) {
-        logData("3 items đầu tiên:", items.slice(0, 3));
-    }
-
     var currentPage = 1;
     var totalPages = 1;
-
     var activePageMatch = html.match(/class="[^"]*active[^"]*"[^>]*>(\d+)<\/(?:span|a)>/i);
     if (activePageMatch) currentPage = parseInt(activePageMatch[1], 10);
 
@@ -807,44 +715,34 @@ function parseSearchResponse(html, apiUrl, datasend) {
     return parseListResponse(html, apiUrl, datasend);
 }
 
-// =============================================================================
-// MOVIE DETAIL PARSER
-// =============================================================================
-
 function parseMovieDetail(htmlContent, apiUrl, datasend) {
     logSection("parseMovieDetail()");
-
     try {
         if (datasend) {
             try {
                 var detailData = JSON.parse(datasend);
-                if (detailData && detailData.servers) {
-                    return JSON.stringify(detailData);
-                }
+                if (detailData && detailData.servers) return JSON.stringify(detailData);
             } catch (e) {}
         }
 
         var xDataResult = extractPlayerDataFromXData(htmlContent);
         var servers = [];
-        var title = '';
-        var thumb = '';
-        var desc = '';
+        var title = "";
+        var thumb = "";
+        var desc = "";
         var year = 0;
         var actors = [];
         var genres = [];
-        var director = '';
-        var slug = '';
-        var previewUrl = '';
+        var director = "";
+        var slug = "";
+        var previewUrl = "";
 
         if (xDataResult && xDataResult.iframeUrl) {
-            title = getMeta(htmlContent, "og:title") || xDataResult.code || '';
-            thumb = PluginUtils.normalizeUrl(getMeta(htmlContent, "og:image") || xDataResult.poster || '', DEFAULT_BASE_URL);
-            desc = getMeta(htmlContent, "og:description") || '';
-
+            title = getMeta(htmlContent, "og:title") || xDataResult.code || "";
+            thumb = PluginUtils.normalizeUrl(getMeta(htmlContent, "og:image") || xDataResult.poster || "", DEFAULT_BASE_URL);
+            desc = getMeta(htmlContent, "og:description") || "";
             previewUrl = PluginUtils.extractPreviewUrl(htmlContent, null, DEFAULT_BASE_URL);
-            if (!previewUrl && thumb) {
-                previewUrl = thumb.replace('/cover.jpg', '/preview.png');
-            }
+            if (!previewUrl && thumb) previewUrl = thumb.replace("/cover.jpg", "/preview.png");
 
             var streamData = fetchStreamDataAdvanced(xDataResult.hashId, xDataResult.poster);
             if (streamData.stream) {
@@ -854,7 +752,7 @@ function parseMovieDetail(htmlContent, apiUrl, datasend) {
                         id: streamData.stream,
                         name: "Server HD #1",
                         slug: "server-1",
-                        vtt: streamData.vtt || ''
+                        vtt: streamData.vtt || ""
                     }]
                 });
             }
@@ -864,7 +762,6 @@ function parseMovieDetail(htmlContent, apiUrl, datasend) {
                 var name = cleanText(PluginUtils.wrapNode(this).text());
                 if (name && actors.indexOf(name) === -1) actors.push(name);
             });
-
             $doc.find("a[href*='/genres/']").each(function() {
                 var name = cleanText(PluginUtils.wrapNode(this).text());
                 if (name && genres.indexOf(name) === -1) genres.push(name);
@@ -893,7 +790,7 @@ function parseMovieDetail(htmlContent, apiUrl, datasend) {
                 quality: "HD",
                 servers: servers,
                 episode_current: servers.length > 0 ? "Full" : "No Source",
-                lang: htmlContent.indexOf('uncensored') !== -1 ? 'Uncensored' : 'Censored',
+                lang: htmlContent.indexOf("uncensored") !== -1 ? "Uncensored" : "Censored",
                 category: genres.join(", "),
                 country: "Japan",
                 director: director,
@@ -902,7 +799,6 @@ function parseMovieDetail(htmlContent, apiUrl, datasend) {
             });
         }
 
-        // Fallback không khai báo lại var trùng tên
         title = getMeta(htmlContent, "og:title") || "";
         thumb = PluginUtils.normalizeUrl(getMeta(htmlContent, "og:image") || "", DEFAULT_BASE_URL);
         desc = getMeta(htmlContent, "og:description") || "";
@@ -920,9 +816,7 @@ function parseMovieDetail(htmlContent, apiUrl, datasend) {
         }
 
         previewUrl = PluginUtils.extractPreviewUrl(htmlContent, null, DEFAULT_BASE_URL);
-        if (!previewUrl && thumb) {
-            previewUrl = thumb.replace('/cover.jpg', '/preview.png');
-        }
+        if (!previewUrl && thumb) previewUrl = thumb.replace("/cover.jpg", "/preview.png");
 
         var releaseMatch = htmlContent.match(/<dt>Release date<\/dt>\s*<dd>([^<]+)<\/dd>/i);
         if (releaseMatch) {
@@ -1006,7 +900,7 @@ function parseMovieDetail(htmlContent, apiUrl, datasend) {
             quality: "HD",
             servers: servers,
             episode_current: servers.length > 0 ? "Full" : "No Source",
-            lang: htmlContent.indexOf('uncensored') !== -1 ? 'Uncensored' : 'Censored',
+            lang: htmlContent.indexOf("uncensored") !== -1 ? "Uncensored" : "Censored",
             category: genres.join(", "),
             country: "Japan",
             director: director,
@@ -1019,10 +913,6 @@ function parseMovieDetail(htmlContent, apiUrl, datasend) {
         return JSON.stringify({ error: true, message: e.message });
     }
 }
-
-// =============================================================================
-// DETAIL & EMBED PARSERS
-// =============================================================================
 
 function parseDetailResponse(htmlContent, apiUrl, datasend) {
     logSection("parseDetailResponse()");
@@ -1045,9 +935,9 @@ function parseDetailResponse(htmlContent, apiUrl, datasend) {
             } catch (e) {}
         }
 
-        var hasXData = htmlContent.indexOf('x-data="') !== -1 && htmlContent.indexOf('player(JSON.parse') !== -1;
-        var hasVideo = htmlContent.indexOf('<video') !== -1 || htmlContent.indexOf('.m3u8') !== -1 || htmlContent.indexOf('player(') !== -1;
-        var isEmbed = htmlContent.indexOf('iframe') !== -1 && !hasVideo && !hasXData;
+        var hasXData = htmlContent.indexOf('x-data="') !== -1 && htmlContent.indexOf("player(JSON.parse") !== -1;
+        var hasVideo = htmlContent.indexOf("<video") !== -1 || htmlContent.indexOf(".m3u8") !== -1 || htmlContent.indexOf("player(") !== -1;
+        var isEmbed = htmlContent.indexOf("iframe") !== -1 && !hasVideo && !hasXData;
 
         if (isEmbed) {
             var iframeMatch = htmlContent.match(/<iframe[^>]+src=["']([^"']+)["']/i);
@@ -1149,10 +1039,6 @@ function parseEmbedResponse(html, sourceUrl) {
     }
 }
 
-// =============================================================================
-// CATEGORIES PARSER
-// =============================================================================
-
 function parseCategoriesResponse(html, apiUrl) {
     logSection("parseCategoriesResponse()");
     var categories = [];
@@ -1165,7 +1051,7 @@ function parseCategoriesResponse(html, apiUrl) {
         var slugMatch = href.match(/\/genres\/([^"/?#]+)/i);
         if (!slugMatch) return;
 
-        var name = cleanText($a.text()).replace(/\d+,\d+|\d+/g, '').trim();
+        var name = cleanText($a.text()).replace(/\d+,\d+|\d+/g, "").trim();
         if (!name || name.length < 2) return;
 
         var slug = "vi/genres/" + slugMatch[1];
@@ -1173,26 +1059,17 @@ function parseCategoriesResponse(html, apiUrl) {
         for (var i = 0; i < categories.length; i++) {
             if (categories[i].slug === slug) { exists = true; break; }
         }
-
-        if (!exists) {
-            categories.push({ name: name, slug: slug });
-        }
+        if (!exists) categories.push({ name: name, slug: slug });
     });
 
-    logInfo("✓ Đã parse " + categories.length + " categories");
     return JSON.stringify(categories);
 }
 
-function parseCountriesResponse(html) {
-    return "[]";
-}
-
-function parseYearsResponse(html) {
-    return "[]";
-}
+function parseCountriesResponse(html) { return "[]"; }
+function parseYearsResponse(html)     { return "[]"; }
 
 // =============================================================================
-// EXPOSE FUNCTIONS & AUTO-REGISTER
+// EXPOSE & REGISTER
 // =============================================================================
 
 var pluginExports = {
@@ -1218,23 +1095,18 @@ var pluginExports = {
     isDebugMode: function() { return DEBUG_MODE; }
 };
 
-logSection("PLUGIN INITIALIZATION");
-logInfo("DEBUG_MODE = " + DEBUG_MODE);
-
-if (typeof _vaapp_register !== 'undefined') {
+if (typeof _vaapp_register !== "undefined") {
     _vaapp_register(pluginExports);
-    logInfo("✓ Đã đăng ký với _vaapp_register");
 }
 
-if (typeof window !== 'undefined') {
+if (typeof window !== "undefined") {
     for (var key in pluginExports) {
         if (pluginExports.hasOwnProperty(key)) {
             window[key] = pluginExports[key];
         }
     }
-    logInfo("✓ Đã expose các hàm ra window");
 }
 
-if (typeof module !== 'undefined' && module.exports) {
+if (typeof module !== "undefined" && module.exports) {
     module.exports = pluginExports;
 }
