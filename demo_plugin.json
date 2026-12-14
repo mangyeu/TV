@@ -10,24 +10,6 @@
         "iconUrl": "https://javcc.me/favicon.ico"
     },
     {
-      "id": "123av",
-      "name": "123Av (XXX)",
-      "version": "4.1.1",
-      "scriptUrl": "https://vx2plugin.alokillgtv.workers.dev/Plugins/xxx/123av_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/123av.png?cache=true",
-      "isVip": false,
-      "openvax": true
-    },
-    {
-      "id": "javhd",
-      "name": "Javhd (XXX)",
-      "version": "1.0.7",
-      "scriptUrl": "https://vx2plugin.alokillgtv.workers.dev/Plugins/xxx/javhd_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/javhd.png?cache=true",
-      "isVip": false,
-      "openvax": true
-    },
-    {
       "id": "vsphim",
       "name": "Vsphim (XXX)",
       "version": "2.4",
