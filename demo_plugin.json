@@ -10,12 +10,13 @@
         "iconUrl": "https://javcc.me/favicon.ico"
     },
     {
-        "id": "123av",
-        "name": "123AV",
-        "version": "1.0.3",
-        "baseUrl": "https://123av.lol",
-        "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo.js",
-        "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png"
+      "id": "123av",
+      "name": "123Av (XXX)",
+      "version": "4.1.1",
+      "scriptUrl": "https://vx2plugin.alokillgtv.workers.dev/Plugins/xxx/123av_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/123av.png?cache=true",
+      "isVip": false,
+      "openvax": true
     },
     {
         "id": "vlxxai_plugin",
