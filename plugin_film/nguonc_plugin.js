@@ -2,7 +2,7 @@
 // CONFIGURATION & METADATA
 // =============================================================================
 
-var PLUGIN_VERSION = "1.1.7";
+var PLUGIN_VERSION = "1.1.8";
 var DEFAULT_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.4370.61";
 
 function getManifest() {
@@ -189,7 +189,7 @@ function isPlayableStreamCandidate(url) {
     return isDirectPlayableUrl(url) || /streamaaa\d+\.png/i.test(url);
 }
 
-function buildStreamHeaders(sourceUrl) {
+function buildStreamHeaders(sourceUrl, isFormPost) {
     var headers = {
         "User-Agent": DEFAULT_USER_AGENT,
         "Referer": "https://embed.streamc.xyz/",
@@ -204,6 +204,9 @@ function buildStreamHeaders(sourceUrl) {
                 headers["Origin"] = originMatch[1];
             }
         }
+    }
+    if (isFormPost) {
+        headers["Content-Type"] = "application/x-www-form-urlencoded";
     }
     return headers;
 }
@@ -276,7 +279,7 @@ function resolveMasterIfNeeded(streamUrl, sourceUrl) {
     if (!finalUrl) return "";
     if (/master\.m3u8(?:\?|$)/i.test(finalUrl) && typeof httpGet === "function") {
         try {
-            var body = normalizeHttpBody(httpGet(finalUrl, buildStreamHeaders(sourceUrl || finalUrl)));
+            var body = normalizeHttpBody(httpGet(finalUrl, buildStreamHeaders(sourceUrl || finalUrl, false)));
             if (body) {
                 return pickBestVariantFromM3u8(body, finalUrl);
             }
@@ -370,8 +373,24 @@ function extractBestStreamFromText(text, baseUrl) {
     return resolveMasterIfNeeded(candidates[0], baseUrl);
 }
 
+function buildHostRequestPayload(targetUrl, postBody, sourceUrl) {
+    var cleanTarget = normalizeStreamUrl(targetUrl, sourceUrl || "https://embed.streamc.xyz/") || targetUrl || "";
+    var bodyStr = postBody || "";
+    var payload = {
+        url: cleanTarget,
+        isEmbed: true,
+        postBody: bodyStr,
+        headers: buildStreamHeaders(sourceUrl || cleanTarget || "https://embed.streamc.xyz/", !!bodyStr)
+    };
+    var hash = extractHashFromUrl(cleanTarget) || extractHashFromUrl(bodyStr);
+    if (hash) {
+        payload.hash = hash;
+    }
+    return JSON.stringify(payload);
+}
+
 function parseEmbedLikeHtml(html, sourceUrl, isRootDetail) {
-    var headers = buildStreamHeaders(sourceUrl || "https://embed.streamc.xyz/");
+    var headers = buildStreamHeaders(sourceUrl || "https://embed.streamc.xyz/", false);
     var streamUrl = extractBestStreamFromText(html, sourceUrl || "https://embed.streamc.xyz/");
 
     if (streamUrl) {
@@ -389,41 +408,43 @@ function parseEmbedLikeHtml(html, sourceUrl, isRootDetail) {
         return JSON.stringify(result);
     }
 
+    var ajaxMatch = html.match(/(?:url|ajaxUrl|endpoint)\s*[:=]\s*["']([^"']*(?:ajax|embed)[^"']*\.php[^"']*)["']/i);
+    if (ajaxMatch && ajaxMatch[1] && !isRootDetail) {
+        var ajaxUrl = normalizeStreamUrl(ajaxMatch[1], sourceUrl || "https://embed.streamc.xyz/");
+        var hashFromHtml = extractHashFromUrl(html) || extractHashFromUrl(sourceUrl || "");
+        var postBody = hashFromHtml ? ("hash=" + encodeURIComponent(hashFromHtml)) : "";
+        return buildHostRequestPayload(ajaxUrl, postBody, sourceUrl || "https://embed.streamc.xyz/");
+    }
+
     var iframeMatch = html.match(/<iframe[^>]*src=["']([^"']+)["']/i);
     if (iframeMatch && iframeMatch[1]) {
         var nextUrl = normalizeStreamUrl(iframeMatch[1], sourceUrl || "https://embed.streamc.xyz/");
         if (nextUrl) {
-            var hash = extractHashFromUrl(nextUrl);
-            var payload = {
-                url: nextUrl,
-                isEmbed: true,
-                headers: buildStreamHeaders(nextUrl)
-            };
-            if (hash) payload.hash = hash;
-            return JSON.stringify(payload);
+            return buildHostRequestPayload(nextUrl, "", sourceUrl || "https://embed.streamc.xyz/");
         }
     }
 
-    return isRootDetail ? "{}" : JSON.stringify({ url: "", isEmbed: false });
+    return isRootDetail ? "{}" : JSON.stringify({ url: "", postBody: "", isEmbed: false });
 }
 
 function embedtoexoplay(embedUrl, options) {
     var opts = options || {};
-    var targetUrl = normalizeStreamUrl(embedUrl, "https://embed.streamc.xyz/") || (embedUrl || "");
+    var rawInput = embedUrl || "";
+    var targetUrl = normalizeStreamUrl(rawInput, "https://embed.streamc.xyz/") || rawInput;
     var hash = opts.hash || extractHashFromUrl(targetUrl);
-    var headers = buildStreamHeaders(targetUrl || "https://embed.streamc.xyz/");
+    var postBody = typeof opts.postBody === "string" ? opts.postBody : "";
 
     if (!targetUrl && hash) {
-        targetUrl = "https://embed.streamc.xyz/embed.php?hash=" + hash;
-        headers = buildStreamHeaders(targetUrl);
+        targetUrl = "https://embed.streamc.xyz/embed.php?hash=" + encodeURIComponent(hash);
     }
 
+    // 1. Nếu đã là link trực tiếp (.m3u8 / .mp4)
     if (targetUrl && isDirectPlayableUrl(targetUrl)) {
         var directUrl = resolveMasterIfNeeded(targetUrl, targetUrl);
         var directRes = {
             url: directUrl,
             isEmbed: false,
-            headers: headers
+            headers: buildStreamHeaders(targetUrl, false)
         };
         if (isHlsPlaylistUrl(directUrl)) {
             directRes.mimeType = "application/x-mpegURL";
@@ -431,19 +452,23 @@ function embedtoexoplay(embedUrl, options) {
         return JSON.stringify(directRes);
     }
 
+    // 2. Nếu có httpPost / httpGet sẵn trong runtime, thử lấy stream trực tiếp trước
     if (hash && typeof httpPost === "function") {
         try {
-            var postHeaders = buildStreamHeaders(targetUrl || "https://embed.streamc.xyz/");
-            postHeaders["Content-Type"] = "application/json";
-            var postBody = normalizeHttpBody(
-                httpPost("https://embed.streamc.xyz/embed.php", JSON.stringify({ hash: hash }), postHeaders)
+            var bodyToSend = postBody || JSON.stringify({ hash: hash });
+            var isForm = bodyToSend.charAt(0) !== "{";
+            var postHeaders = buildStreamHeaders(targetUrl || "https://embed.streamc.xyz/", isForm);
+            if (!isForm) postHeaders["Content-Type"] = "application/json";
+
+            var postResp = normalizeHttpBody(
+                httpPost("https://embed.streamc.xyz/embed.php", bodyToSend, postHeaders)
             );
-            var postStream = extractBestStreamFromText(postBody, targetUrl || "https://embed.streamc.xyz/");
+            var postStream = extractBestStreamFromText(postResp, targetUrl || "https://embed.streamc.xyz/");
             if (postStream) {
                 var postRes = {
                     url: postStream,
                     isEmbed: !isDirectPlayableUrl(postStream),
-                    headers: postHeaders
+                    headers: buildStreamHeaders(targetUrl || "https://embed.streamc.xyz/", false)
                 };
                 if (isHlsPlaylistUrl(postStream)) {
                     postRes.mimeType = "application/x-mpegURL";
@@ -455,22 +480,27 @@ function embedtoexoplay(embedUrl, options) {
 
     if (targetUrl && typeof httpGet === "function") {
         try {
-            var getBody = normalizeHttpBody(httpGet(targetUrl, headers));
-            var parsedGetJson = parseEmbedLikeHtml(getBody, targetUrl, false);
+            var getResp = normalizeHttpBody(httpGet(targetUrl, buildStreamHeaders(targetUrl, false)));
+            var parsedGetJson = parseEmbedLikeHtml(getResp, targetUrl, false);
             var parsedGet = JSON.parse(parsedGetJson);
-            if (parsedGet && parsedGet.url) {
+            if (parsedGet && parsedGet.url && !parsedGet.isEmbed) {
                 return parsedGetJson;
             }
         } catch (eGet) {}
     }
 
-    var fallbackPayload = {
-        url: targetUrl,
+    // 3. Ủy quyền request cho host xử lý qua { url, isEmbed: true, postBody, headers }
+    if (targetUrl) {
+        var delegateBody = postBody || (hash ? ("hash=" + encodeURIComponent(hash)) : "");
+        return buildHostRequestPayload(targetUrl, delegateBody, "https://embed.streamc.xyz/");
+    }
+
+    return JSON.stringify({
+        url: "",
         isEmbed: false,
-        headers: headers
-    };
-    if (hash) fallbackPayload.hash = hash;
-    return JSON.stringify(fallbackPayload);
+        postBody: "",
+        headers: buildStreamHeaders("https://embed.streamc.xyz/", false)
+    });
 }
 
 // =============================================================================
@@ -638,11 +668,11 @@ function parseDetailResponse(html) {
 function parseEmbedResponse(html, sourceUrl) {
     try {
         if (!html || typeof html !== "string") {
-            return JSON.stringify({ url: "", isEmbed: false });
+            return JSON.stringify({ url: "", postBody: "", isEmbed: false });
         }
         return parseEmbedLikeHtml(html, sourceUrl || "https://embed.streamc.xyz/", false);
     } catch (error) {
-        return JSON.stringify({ url: "", isEmbed: false });
+        return JSON.stringify({ url: "", postBody: "", isEmbed: false });
     }
 }
 
