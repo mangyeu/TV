@@ -10,9 +10,9 @@ var DEFAULT_EMBED_REGEX = "['\"](https?:\\/\\/[^\\s'\"]+(?:master|index|playlist
 
 function getManifest() {
   return JSON.stringify({
-    "id": "123av",
+    "id": "123av_lol",
     "name": "123AV",
-    "version": "1.0.9",
+    "version": "1.0.4",
     "baseUrl": BASE_URL,
     "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png",
     "isEnabled": true,
