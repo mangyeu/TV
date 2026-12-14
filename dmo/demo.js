@@ -12,7 +12,7 @@ function getManifest() {
   return JSON.stringify({
     "id": "123av_lol",
     "name": "123AV",
-    "version": "1.0.4",
+    "version": "1.0.8",
     "baseUrl": BASE_URL,
     "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png",
     "isEnabled": true,
@@ -819,6 +819,14 @@ function parseCategoriesResponse(html) {
       }
     }
     return JSON.stringify(list);
+  } catch (e) {
+    return "[]";
+  }
+}
+
+function parseCountriesResponse(html) { return "[]"; }
+function parseYearsResponse(html) { return "[]"; }
+eturn JSON.stringify(list);
   } catch (e) {
     return "[]";
   }
