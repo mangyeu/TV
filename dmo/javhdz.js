@@ -8,7 +8,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.0.9",
+        "version": "1.1.0",
         "baseUrl": BASE_URL,
         "iconUrl": BASE_URL + "/favicon.ico",
         "isEnabled": true,
@@ -80,7 +80,7 @@ function getUrlList(slug, filtersJson) {
     }
 
     var page = parseInt(filters.page, 10) || 1;
-    var sortVal = filters.sort || "";
+    var sortVal = String(filters.sort || "").replace(/^\/+|\/+$/g, "");
     var cleanSlug = String(slug || "recent").replace(/^\/+|\/+$/g, "");
     var cleanCat = String(filters.category || "").replace(/^\/+|\/+$/g, "");
 
@@ -98,14 +98,13 @@ function getUrlList(slug, filtersJson) {
     if (cleanSlug.indexOf("http://") === 0 || cleanSlug.indexOf("https://") === 0) {
         finalUrl = cleanSlug.replace(/\/+$/, "") + "/";
     } else if (cleanCat) {
-        // Nếu đang ở nhánh browse chung hoặc không chọn sort riêng thì áp dụng sortPath
-        var catSortPath = (sortVal && sortVal !== 'recent' && isBrowse) ? (sortVal.replace(/^\/+|\/+$/g, "") + "/") : "";
+        var catSortPath = (sortVal && sortVal !== 'recent' && isBrowse) ? (sortVal + "/") : "";
         finalUrl = BASE_URL + "/" + cleanCat + "/" + catSortPath;
     } else if (!cleanSlug || cleanSlug === 'recent') {
-        var recentSortPath = (sortVal && sortVal !== 'recent') ? (sortVal.replace(/^\/+|\/+$/g, "") + "/") : "recent/";
+        var recentSortPath = (sortVal && sortVal !== 'recent') ? (sortVal + "/") : "recent/";
         finalUrl = BASE_URL + "/" + recentSortPath;
     } else {
-        var slugSortPath = (sortVal && sortVal !== 'recent' && isBrowse) ? (sortVal.replace(/^\/+|\/+$/g, "") + "/") : "";
+        var slugSortPath = (sortVal && sortVal !== 'recent' && isBrowse) ? (sortVal + "/") : "";
         finalUrl = BASE_URL + "/" + cleanSlug + "/" + slugSortPath;
     }
 
@@ -263,7 +262,9 @@ var StreamExtractor = {
 
     isDirectStreamUrl: function (url) {
         if (!url) return false;
-        return /\.(m3u8|mp4)(\?|$|#)/i.test(String(url).trim());
+        var clean = String(url).trim();
+        if (/\/trailers\//i.test(clean)) return false;
+        return /\.(m3u8|mp4)(\?|$|#)/i.test(clean);
     },
 
     pickBestStreamUrl: function (candidates) {
@@ -272,7 +273,8 @@ var StreamExtractor = {
         var unique = [];
         for (var i = 0; i < candidates.length; i++) {
             var u = StreamExtractor.unescapeUrl(candidates[i]);
-            if (u && (u.indexOf("http://") === 0 || u.indexOf("https://") === 0) && unique.indexOf(u) === -1) {
+            if (!u || /\/trailers\//i.test(u)) continue;
+            if ((u.indexOf("http://") === 0 || u.indexOf("https://") === 0) && unique.indexOf(u) === -1) {
                 unique.push(u);
             }
         }
@@ -347,22 +349,25 @@ var StreamExtractor = {
         var candidates = [];
         var m;
 
-        // 1. Link m3u8 / mp4 đầy đủ (kể cả escaped)
         var streamRegex = /(https?:\\?\/\\?\/[^\s"'<>\\]+\.(?:m3u8|mp4)(?:[^\s"'<>\\]*)?)/gi;
         while ((m = streamRegex.exec(sourceText)) !== null) {
-            candidates.push(StreamExtractor.resolveUrl(m[1], baseUrl));
+            if (!/\/trailers\//i.test(m[1])) {
+                candidates.push(StreamExtractor.resolveUrl(m[1], baseUrl));
+            }
         }
 
-        // 2. Thuộc tính src / file / source / hls / mp4 / url chứa m3u8 hoặc mp4
         var propRegex = /(?:src|file|source|hls|mp4|url)\s*[:=]\s*["']([^"']+\.(?:m3u8|mp4)[^"']*)["']/gi;
         while ((m = propRegex.exec(sourceText)) !== null) {
-            candidates.push(StreamExtractor.resolveUrl(m[1], baseUrl));
+            if (!/\/trailers\//i.test(m[1])) {
+                candidates.push(StreamExtractor.resolveUrl(m[1], baseUrl));
+            }
         }
 
-        // 3. Đường dẫn tương đối hoặc protocol-relative
         var relRegex = /["']((?:\/|\.\.\/|\/\/)[^\s"'<>]+\.(?:m3u8|mp4)(?:[^\s"'<>]*)?)["']/gi;
         while ((m = relRegex.exec(sourceText)) !== null) {
-            candidates.push(StreamExtractor.resolveUrl(m[1], baseUrl));
+            if (!/\/trailers\//i.test(m[1])) {
+                candidates.push(StreamExtractor.resolveUrl(m[1], baseUrl));
+            }
         }
 
         return candidates;
@@ -393,7 +398,10 @@ var StreamExtractor = {
                 var start = srcIdx + 5;
                 var end = html.indexOf('"', start);
                 if (end !== -1) {
-                    return StreamExtractor.resolveUrl(html.substring(start, end), baseUrl);
+                    var mpSrc = html.substring(start, end).trim();
+                    if (mpSrc) {
+                        return StreamExtractor.resolveUrl(mpSrc, baseUrl);
+                    }
                 }
             }
         }
@@ -423,48 +431,59 @@ var StreamExtractor = {
         while ((match = buttonRegex.exec(html)) !== null) {
             var btnHtml = match[0];
             var cls = PluginUtils.getAttr(btnHtml, "class");
-            if (cls.indexOf("button_choice_server") !== -1) {
-                var rawEmbed = PluginUtils.getAttr(btnHtml, "data-embed");
-                var serverName = PluginUtils.cleanText(PluginUtils.getAttr(btnHtml, "data-name")) || "Server";
-                var decodedUrl = StreamExtractor.resolveUrl(StreamExtractor.decodeBase64(rawEmbed), baseUrl);
-                if (decodedUrl) {
-                    servers.push({
-                        name: serverName,
-                        episodes: [{
-                            id: decodedUrl,
-                            name: "Full",
-                            slug: "full"
-                        }]
+            if (cls.indexOf("button_choice_server") === -1) continue;
+
+            var serverName = PluginUtils.cleanText(PluginUtils.getAttr(btnHtml, "data-name")) || "Server";
+            var rawEmbeds = PluginUtils.getAttr(btnHtml, "data-embeds");
+            var rawEmbed = PluginUtils.getAttr(btnHtml, "data-embed");
+            var episodes = [];
+
+            if (rawEmbeds) {
+                try {
+                    var decodedListJson = StreamExtractor.decodeBase64(rawEmbeds);
+                    var embedList = JSON.parse(decodedListJson);
+                    if (embedList && embedList.length) {
+                        for (var i = 0; i < embedList.length; i++) {
+                            var u = StreamExtractor.resolveUrl(embedList[i], baseUrl);
+                            if (u) {
+                                episodes.push({
+                                    id: u,
+                                    name: embedList.length > 1 ? ("Mirror " + (i + 1)) : "Full",
+                                    slug: embedList.length > 1 ? ("mirror-" + (i + 1)) : "full"
+                                });
+                            }
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            if (episodes.length === 0 && rawEmbed) {
+                var singleUrl = StreamExtractor.resolveUrl(StreamExtractor.decodeBase64(rawEmbed), baseUrl);
+                if (singleUrl) {
+                    episodes.push({
+                        id: singleUrl,
+                        name: "Full",
+                        slug: "full"
                     });
                 }
             }
-        }
 
-        if (servers.length === 0) {
-            var directStreams = StreamExtractor.extractAllStreams(html, baseUrl);
-            var bestDirect = StreamExtractor.pickBestStreamUrl(directStreams);
-            if (bestDirect) {
+            if (episodes.length > 0) {
                 servers.push({
-                    name: "Direct Stream",
-                    episodes: [{
-                        id: bestDirect,
-                        name: "Full",
-                        slug: "full"
-                    }]
+                    name: serverName,
+                    episodes: episodes
                 });
             }
         }
 
         if (servers.length === 0) {
             var iframeUrl = StreamExtractor.extractIframeUrl(html, baseUrl);
-            servers.push({
-                name: iframeUrl ? "Embed Server" : "Unknown",
-                episodes: [{
-                    id: iframeUrl,
-                    name: "Full",
-                    slug: "full"
-                }]
-            });
+            if (iframeUrl) {
+                servers.push({
+                    name: "Embed Server",
+                    episodes: [{ id: iframeUrl, name: "Full", slug: "full" }]
+                });
+            }
         }
 
         return servers;
@@ -519,9 +538,30 @@ function parseMovieDetail(html) {
 
 function parseDetailResponse(html, fallbackUrl) {
     var cleanFallback = StreamExtractor.resolveUrl(fallbackUrl || "", BASE_URL + "/");
-    var headers = StreamExtractor.buildHeaders(cleanFallback);
+    var headers = StreamExtractor.buildHeaders(BASE_URL + "/");
 
     try {
+        if (StreamExtractor.isDirectStreamUrl(cleanFallback)) {
+            return JSON.stringify({
+                url: cleanFallback,
+                headers: StreamExtractor.buildHeaders(cleanFallback),
+                subtitles: [],
+                isEmbed: false,
+                embedRegex: ""
+            });
+        }
+
+        // Nếu fallbackUrl là link embed lấy từ data-embeds / data-embed, chuyển tiếp tới parseEmbedResponse
+        if (cleanFallback && cleanFallback.indexOf(BASE_URL + "/") !== 0) {
+            return JSON.stringify({
+                url: cleanFallback,
+                headers: headers,
+                subtitles: [],
+                isEmbed: true,
+                embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]"
+            });
+        }
+
         var streams = StreamExtractor.extractAllStreams(html, cleanFallback);
         var bestDirectUrl = StreamExtractor.pickBestStreamUrl(streams);
 
@@ -540,7 +580,7 @@ function parseDetailResponse(html, fallbackUrl) {
 
         return JSON.stringify({
             url: nextUrl,
-            headers: StreamExtractor.buildHeaders(cleanFallback),
+            headers: headers,
             subtitles: [],
             isEmbed: !isDirectNow,
             embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]"
