@@ -10,10 +10,9 @@
         "iconUrl": "https://javcc.me/favicon.ico"
     },
     {
-        "id": "123av",
-        "name": "123AV [XXX]",
-        "version": "1.0.6",
-        "baseUrl": "https://123av.lol",
+        "id": "huangguo_ai",
+        "name": "Huangguo ",
+        "version": "1.1.2",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/demo.js",
         "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png"
     },
