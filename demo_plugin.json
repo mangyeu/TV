@@ -19,6 +19,51 @@
       "openvax": true
     },
     {
+      "id": "javhd",
+      "name": "Javhd (XXX)",
+      "version": "1.0.7",
+      "scriptUrl": "https://vx2plugin.alokillgtv.workers.dev/Plugins/xxx/javhd_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/javhd.png?cache=true",
+      "isVip": false,
+      "openvax": true
+    },
+    {
+      "id": "vsphim",
+      "name": "Vsphim (XXX)",
+      "version": "2.4",
+      "scriptUrl": "https://vx2plugin.alokillgtv.workers.dev/Plugins/xxx/vsphim_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/vsphim.png?cache=true",
+      "isVip": false,
+      "openvax": true
+    },
+    {
+      "id": "4kporn",
+      "name": "4Kporn (XXX)",
+      "version": "2.3",
+      "scriptUrl": "https://vx2plugin.alokillgtv.workers.dev/Plugins/xxx/4kporn_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/4kporn.png?cache=true",
+      "isVip": false,
+      "openvax": true
+    },
+    {
+      "id": "short91",
+      "name": "Short91 (XXX)",
+      "version": "1.0.2",
+      "scriptUrl": "https://vx2plugin.alokillgtv.workers.dev/Plugins/xxx/short91_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/short91.png?cache=true",
+      "isVip": false,
+      "openvax": true
+    },
+    {
+      "id": "huangdou",
+      "name": "Huangdou (XXX)",
+      "version": "1.0.3",
+      "scriptUrl": "https://vx2plugin.alokillgtv.workers.dev/Plugins/xxx/huangdou_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/huangdou.png?cache=true",
+      "isVip": false,
+      "openvax": true
+    },
+    {
         "id": "vlxxai_plugin",
         "name": "VLXXAI",
         "version": "1.0.3",
