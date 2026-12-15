@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin - TVHAY (ES5 - Full Filter & Pagination)
+// VAAPP Plugin - TVHAY (ES5 - Complete)
 // =============================================================================
 
 var TVHAY_BASE_URL = "https://tvhay.buzz";
@@ -12,7 +12,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "tvhay_plugin",
         "name": "TVHAY",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "baseUrl": TVHAY_BASE_URL,
         "iconUrl": TVHAY_BASE_URL + "/favicon.png",
         "isEnabled": true,
@@ -151,7 +151,6 @@ function getUrlList(slug, filtersJson) {
 
     var targetPath = "";
 
-    // TVHAY sử dụng route riêng cho từng tiêu chí: /the-loai/<slug>, /quoc-gia/<slug>, /nam/<year>
     if (year) {
         targetPath = "/nam/" + year;
     } else if (country) {
@@ -165,7 +164,6 @@ function getUrlList(slug, filtersJson) {
     } else if (cleanSlug === "phim-moi" || cleanSlug === "phim-bo" || cleanSlug === "phim-le" || cleanSlug === "short-drama") {
         targetPath = "/" + cleanSlug;
     } else if (cleanSlug) {
-        // Mặc định các slug từ getPrimaryCategories() thuộc /the-loai/
         targetPath = "/the-loai/" + cleanSlug;
     } else {
         targetPath = "/phim-moi";
@@ -183,6 +181,9 @@ function getUrlSearch(keyword, filtersJson) {
 
 function getUrlDetail(slug) {
     var clean = String(slug || "").replace(/^\/+/, "");
+    if (!clean) {
+        return TVHAY_BASE_URL + "/";
+    }
     if (clean.indexOf("http://") === 0 || clean.indexOf("https://") === 0) {
         return clean;
     }
@@ -192,7 +193,6 @@ function getUrlDetail(slug) {
     return TVHAY_BASE_URL + "/phim/" + clean;
 }
 
-// Trả về URL trang chủ để bóc tách động danh sách Thể loại, Quốc gia, Năm từ header/sidebar
 function getUrlCategories() { return TVHAY_BASE_URL + "/"; }
 function getUrlCountries() { return TVHAY_BASE_URL + "/"; }
 function getUrlYears() { return TVHAY_BASE_URL + "/"; }
@@ -248,14 +248,12 @@ function _parsePagination(html) {
 
     var pagHtml = pagBlockMatch[1];
 
-    // 1. Lấy trang hiện tại từ <span class="current">2</span> hoặc <a class="current">2</a>
     var currMatch = pagHtml.match(/class=["'][^"']*current[^"']*["'][^>]*>\s*(\d+)\s*</i);
     if (currMatch && currMatch[1]) {
         currentPage = parseInt(currMatch[1], 10) || 1;
     }
     totalPages = currentPage;
 
-    // 2. Lấy số trang lớn nhất từ tham số ?page=X hoặc &page=X trong các thẻ <a>
     var pageParamRegex = /[?&]page=(\d+)/gi;
     var pMatch;
     while ((pMatch = pageParamRegex.exec(pagHtml)) !== null) {
@@ -265,7 +263,6 @@ function _parsePagination(html) {
         }
     }
 
-    // 3. Dự phòng: lấy số trang từ text bên trong các thẻ <a>12</a>
     var textNumRegex = /<a[^>]*>\s*(\d+)\s*<\/a>/gi;
     var tMatch;
     while ((tMatch = textNumRegex.exec(pagHtml)) !== null) {
@@ -309,6 +306,62 @@ function _extractEmbedUrl(content, baseUrl) {
         return _normalizeUrl(jsEmbedMatch[0], baseUrl);
     }
     return "";
+}
+
+function _buildFallbackServers(html, fallbackSlugOrUrl) {
+    var servers = [];
+    var episodes = [];
+    var seenUrls = {};
+
+    // 1. Tìm biến JS chứa link phát (vd: linkHPro, linkSPro)
+    var jsMatches = String(html || "").match(/(?:linkHPro|linkSPro|embedUrl|streamUrl)\s*=\s*["']([^"']+)["']/gi);
+    if (jsMatches) {
+        var i;
+        for (i = 0; i < jsMatches.length; i++) {
+            var valMatch = jsMatches[i].match(/=\s*["']([^"']+)["']/);
+            if (valMatch && valMatch[1]) {
+                var normJsUrl = _normalizeUrl(valMatch[1], TVHAY_BASE_URL);
+                if (normJsUrl && !seenUrls[normJsUrl]) {
+                    seenUrls[normJsUrl] = true;
+                    episodes.push({
+                        id: normJsUrl,
+                        name: "Server " + (episodes.length + 1),
+                        slug: "server-" + (episodes.length + 1)
+                    });
+                }
+            }
+        }
+    }
+
+    // 2. Tìm thẻ iframe / embed nếu chưa có
+    if (episodes.length === 0) {
+        var iframeSrc = _extractEmbedUrl(html, TVHAY_BASE_URL);
+        if (iframeSrc) {
+            episodes.push({
+                id: iframeSrc,
+                name: "FULL",
+                slug: "full"
+            });
+        }
+    }
+
+    // 3. Nếu trang chi tiết chưa render player, tạo tập trỏ về chính trang/slug để App gọi parseDetailResponse()
+    if (episodes.length === 0 && fallbackSlugOrUrl) {
+        episodes.push({
+            id: getUrlDetail(fallbackSlugOrUrl),
+            name: "FULL",
+            slug: "full"
+        });
+    }
+
+    if (episodes.length > 0) {
+        servers.push({
+            name: "Mặc định",
+            episodes: episodes
+        });
+    }
+
+    return servers;
 }
 
 // =============================================================================
@@ -379,12 +432,13 @@ function parseSearchResponse(html) {
 
 function parseMovieDetail(html) {
     try {
-        var h1Match = html.match(/<h1[^>]*class=["'][^"']*movie-h1[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i) ||
-                      html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-        var h2Match = html.match(/<h2[^>]*class=["'][^"']*movie-h2[^"']*["'][^>]*>([\s\S]*?)<\/h2>/i);
-        var descMatch = html.match(/<div[^>]*class=["'][^"']*movie-desc[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
-        var ogImgMatch = html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i);
-        var canonicalMatch = html.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i);
+        var safeHtml = String(html || "");
+        var h1Match = safeHtml.match(/<h1[^>]*class=["'][^"']*movie-h1[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i) ||
+                      safeHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+        var h2Match = safeHtml.match(/<h2[^>]*class=["'][^"']*movie-h2[^"']*["'][^>]*>([\s\S]*?)<\/h2>/i);
+        var descMatch = safeHtml.match(/<div[^>]*class=["'][^"']*movie-desc[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+        var ogImgMatch = safeHtml.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i);
+        var canonicalMatch = safeHtml.match(/<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i);
 
         var title = h1Match ? _stripTags(h1Match[1]) : "Đang cập nhật";
         var subTitle = h2Match ? _stripTags(h2Match[1]) : "";
@@ -397,7 +451,7 @@ function parseMovieDetail(html) {
             year = parseInt(yearMatch[1], 10);
         }
 
-        var idFromCanonical = "slug-phim";
+        var idFromCanonical = "";
         if (canonicalMatch && canonicalMatch[1]) {
             var slugPart = canonicalMatch[1].match(/\/(?:xem|phim)\/([^/?#]+)/i);
             if (slugPart && slugPart[1]) {
@@ -409,7 +463,7 @@ function parseMovieDetail(html) {
         var sourceRegex = /<div[^>]*class=["'][^"']*source-container[^"']*["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/gi;
         var srcMatch;
 
-        while ((srcMatch = sourceRegex.exec(html)) !== null) {
+        while ((srcMatch = sourceRegex.exec(safeHtml)) !== null) {
             var srcBlock = srcMatch[1];
             var srcTitleMatch = srcBlock.match(/<div[^>]*class=["'][^"']*source-title[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
             var serverName = srcTitleMatch ? _stripTags(srcTitleMatch[1]) : "Server";
@@ -437,20 +491,13 @@ function parseMovieDetail(html) {
             }
         }
 
+        // Luôn tạo fallback server/episode nếu HTML chưa có danh sách tập rõ ràng
         if (servers.length === 0) {
-            var iframeSrc = _extractEmbedUrl(html, TVHAY_BASE_URL);
-            if (iframeSrc) {
-                servers.push({
-                    name: "H.PRO",
-                    episodes: [
-                        { id: iframeSrc, name: "FULL", slug: "full" }
-                    ]
-                });
-            }
+            servers = _buildFallbackServers(safeHtml, idFromCanonical);
         }
 
         return JSON.stringify({
-            id: idFromCanonical,
+            id: idFromCanonical || "slug-phim",
             title: title,
             posterUrl: posterUrl,
             backdropUrl: posterUrl,
@@ -459,7 +506,7 @@ function parseMovieDetail(html) {
             quality: "HD",
             year: year,
             rating: 0,
-            status: "Full",
+            status: servers.length > 0 ? "Full" : "Đang cập nhật",
             duration: "",
             casts: "",
             director: "",
