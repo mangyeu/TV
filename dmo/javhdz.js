@@ -3,12 +3,14 @@
 // =============================================================================
 
 var BASE_URL = "https://javhdz.today";
+var DEFAULT_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.4370.61";
+var DEFAULT_SEC_CH_UA = "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Microsoft Edge\";v=\"158\"";
 
 function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "baseUrl": BASE_URL,
         "iconUrl": BASE_URL + "/favicon.ico",
         "isEnabled": true,
@@ -174,7 +176,10 @@ var PluginUtils = {
 
 var StreamExtractor = {
     defaultHeaders: {
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
+        "User-Agent": DEFAULT_UA,
+        "sec-ch-ua": DEFAULT_SEC_CH_UA,
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": "\"Linux\"",
         "Accept": "*/*",
         "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7",
         "Referer": BASE_URL + "/"
@@ -239,24 +244,36 @@ var StreamExtractor = {
         return dir + u;
     },
 
-    buildHeaders: function (refererUrl) {
-        var ref = StreamExtractor.unescapeUrl(refererUrl || "") || (BASE_URL + "/");
-        var origin = "";
+    buildHeaders: function (refererUrl, isIframeRequest) {
+        var baseRef = BASE_URL + "/";
+        var ref = isIframeRequest
+            ? baseRef
+            : (StreamExtractor.unescapeUrl(refererUrl || "") || baseRef);
+
         var originMatch = ref.match(/^(https?:\/\/[^\/]+)/i);
-        if (originMatch) {
-            origin = originMatch[1];
-        }
+        var origin = originMatch ? originMatch[1] : BASE_URL;
 
         var headers = {
-            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
-            "Accept": "*/*",
+            "User-Agent": DEFAULT_UA,
+            "sec-ch-ua": DEFAULT_SEC_CH_UA,
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": "\"Linux\"",
+            "Accept": isIframeRequest
+                ? "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+                : "*/*",
             "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7",
             "Referer": ref
         };
 
-        if (origin) {
+        if (isIframeRequest) {
+            headers["Upgrade-Insecure-Requests"] = "1";
+            headers["Sec-Fetch-Site"] = "cross-site";
+            headers["Sec-Fetch-Mode"] = "navigate";
+            headers["Sec-Fetch-Dest"] = "iframe";
+        } else if (origin) {
             headers["Origin"] = origin;
         }
+
         return headers;
     },
 
@@ -281,6 +298,7 @@ var StreamExtractor = {
         if (unique.length === 0) return "";
 
         var priorities = [
+            /index-v1-a1\.m3u8/i,
             /master\.m3u8/i,
             /1080p.*\.(m3u8|mp4)/i,
             /720p.*\.(m3u8|mp4)/i,
@@ -354,6 +372,11 @@ var StreamExtractor = {
             if (!/\/trailers\//i.test(m[1])) {
                 candidates.push(StreamExtractor.resolveUrl(m[1], baseUrl));
             }
+        }
+
+        var mycloudzRegex = /(?:https?:\\?\/\\?\/mycloudz\.cc)?\\?\/stream\\?\/[^\s"'<>\\]+\.m3u8(?:[^\s"'<>\\]*)?/gi;
+        while ((m = mycloudzRegex.exec(sourceText)) !== null) {
+            candidates.push(StreamExtractor.resolveUrl(m[0], baseUrl));
         }
 
         var propRegex = /(?:src|file|source|hls|mp4|url)\s*[:=]\s*["']([^"']+\.(?:m3u8|mp4)[^"']*)["']/gi;
@@ -445,7 +468,7 @@ var StreamExtractor = {
                     if (embedList && embedList.length) {
                         for (var i = 0; i < embedList.length; i++) {
                             var u = StreamExtractor.resolveUrl(embedList[i], baseUrl);
-                            if (u) {
+                            if (u && !/\/trailers\//i.test(u)) {
                                 episodes.push({
                                     id: u,
                                     name: embedList.length > 1 ? ("Mirror " + (i + 1)) : "Full",
@@ -459,7 +482,7 @@ var StreamExtractor = {
 
             if (episodes.length === 0 && rawEmbed) {
                 var singleUrl = StreamExtractor.resolveUrl(StreamExtractor.decodeBase64(rawEmbed), baseUrl);
-                if (singleUrl) {
+                if (singleUrl && !/\/trailers\//i.test(singleUrl)) {
                     episodes.push({
                         id: singleUrl,
                         name: "Full",
@@ -478,7 +501,7 @@ var StreamExtractor = {
 
         if (servers.length === 0) {
             var iframeUrl = StreamExtractor.extractIframeUrl(html, baseUrl);
-            if (iframeUrl) {
+            if (iframeUrl && !/\/trailers\//i.test(iframeUrl)) {
                 servers.push({
                     name: "Embed Server",
                     episodes: [{ id: iframeUrl, name: "Full", slug: "full" }]
@@ -538,40 +561,39 @@ function parseMovieDetail(html) {
 
 function parseDetailResponse(html, fallbackUrl) {
     var cleanFallback = StreamExtractor.resolveUrl(fallbackUrl || "", BASE_URL + "/");
-    var headers = StreamExtractor.buildHeaders(BASE_URL + "/");
 
     try {
         if (StreamExtractor.isDirectStreamUrl(cleanFallback)) {
             return JSON.stringify({
                 url: cleanFallback,
-                headers: StreamExtractor.buildHeaders(cleanFallback),
+                headers: StreamExtractor.buildHeaders(cleanFallback, false),
                 subtitles: [],
                 isEmbed: false,
                 embedRegex: ""
             });
         }
 
-        // Nếu fallbackUrl là link embed lấy từ data-embeds / data-embed, chuyển tiếp tới parseEmbedResponse
-        if (cleanFallback && cleanFallback.indexOf(BASE_URL + "/") !== 0) {
-            return JSON.stringify({
-                url: cleanFallback,
-                headers: headers,
-                subtitles: [],
-                isEmbed: true,
-                embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]"
-            });
-        }
-
+        // Neu da co noi dung HTML va tim thay link stream truc tiep thi tra ve ngay
         var streams = StreamExtractor.extractAllStreams(html, cleanFallback);
         var bestDirectUrl = StreamExtractor.pickBestStreamUrl(streams);
-
         if (bestDirectUrl) {
             return JSON.stringify({
                 url: bestDirectUrl,
-                headers: StreamExtractor.buildHeaders(cleanFallback),
+                headers: StreamExtractor.buildHeaders(cleanFallback, false),
                 subtitles: [],
                 isEmbed: false,
                 embedRegex: ""
+            });
+        }
+
+        // Neu fallbackUrl la link embed tu ngoai domain chinh, chuyen tiep sang embed voi header iframe
+        if (cleanFallback && cleanFallback.indexOf(BASE_URL + "/") !== 0) {
+            return JSON.stringify({
+                url: cleanFallback,
+                headers: StreamExtractor.buildHeaders(cleanFallback, true),
+                subtitles: [],
+                isEmbed: true,
+                embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]"
             });
         }
 
@@ -580,7 +602,7 @@ function parseDetailResponse(html, fallbackUrl) {
 
         return JSON.stringify({
             url: nextUrl,
-            headers: headers,
+            headers: StreamExtractor.buildHeaders(isDirectNow ? cleanFallback : nextUrl, !isDirectNow),
             subtitles: [],
             isEmbed: !isDirectNow,
             embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]"
@@ -588,7 +610,7 @@ function parseDetailResponse(html, fallbackUrl) {
     } catch (e) {
         return JSON.stringify({
             url: cleanFallback,
-            headers: headers,
+            headers: StreamExtractor.buildHeaders(cleanFallback, true),
             subtitles: [],
             isEmbed: !StreamExtractor.isDirectStreamUrl(cleanFallback)
         });
@@ -597,7 +619,6 @@ function parseDetailResponse(html, fallbackUrl) {
 
 function parseEmbedResponse(html, fallbackUrl) {
     var cleanFallback = StreamExtractor.resolveUrl(fallbackUrl || "", BASE_URL + "/");
-    var headers = StreamExtractor.buildHeaders(cleanFallback);
 
     try {
         var streams = StreamExtractor.extractAllStreams(html, cleanFallback);
@@ -606,7 +627,7 @@ function parseEmbedResponse(html, fallbackUrl) {
         if (bestStream) {
             return JSON.stringify({
                 url: bestStream,
-                headers: headers,
+                headers: StreamExtractor.buildHeaders(cleanFallback, false),
                 subtitles: [],
                 isEmbed: false
             });
@@ -614,25 +635,26 @@ function parseEmbedResponse(html, fallbackUrl) {
 
         var nestedIframe = StreamExtractor.extractIframeUrl(html, cleanFallback);
         if (nestedIframe && nestedIframe !== cleanFallback) {
+            var nestedDirect = StreamExtractor.isDirectStreamUrl(nestedIframe);
             return JSON.stringify({
                 url: nestedIframe,
-                headers: headers,
+                headers: StreamExtractor.buildHeaders(nestedDirect ? cleanFallback : nestedIframe, !nestedDirect),
                 subtitles: [],
-                isEmbed: !StreamExtractor.isDirectStreamUrl(nestedIframe)
+                isEmbed: !nestedDirect
             });
         }
 
         var isDirect = StreamExtractor.isDirectStreamUrl(cleanFallback);
         return JSON.stringify({
             url: cleanFallback,
-            headers: headers,
+            headers: StreamExtractor.buildHeaders(cleanFallback, !isDirect),
             subtitles: [],
             isEmbed: !isDirect
         });
     } catch (e) {
         return JSON.stringify({
             url: cleanFallback,
-            headers: headers,
+            headers: StreamExtractor.buildHeaders(cleanFallback, true),
             subtitles: [],
             isEmbed: !StreamExtractor.isDirectStreamUrl(cleanFallback)
         });
