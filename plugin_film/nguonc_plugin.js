@@ -2,19 +2,18 @@
 // CONFIGURATION & METADATA
 // =============================================================================
 
-var PLUGIN_VERSION = "1.1.8";
 var DEFAULT_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.4370.61";
 
 function getManifest() {
     return JSON.stringify({
         "id": "nguonc",
         "name": "Phim NguonC",
-        "version": PLUGIN_VERSION,
+        "version": "1.1.6",
         "baseUrl": "https://phim.nguonc.com",
         "iconUrl": "https://raw.githubusercontent.com/youngbi/repo/main/plugins/nguonC.png",
         "isEnabled": true,
         "type": "MOVIE",
-        "playerType": "embedtoexoplay"
+        "playerType": "embed"
     });
 }
 
@@ -121,57 +120,16 @@ function getUrlYears() { return "https://phim.nguonc.com"; }
 // STREAM & URL HELPERS
 // =============================================================================
 
-function normalizeHttpBody(res) {
-    if (res === null || res === undefined) return "";
-    if (typeof res === "string") return res;
-    if (typeof res === "object") {
-        if (typeof res.body === "string") return res.body;
-        if (typeof res.data === "string") return res.data;
-        if (typeof res.content === "string") return res.content;
-        if (res.data && typeof res.data === "object") {
-            try {
-                return JSON.stringify(res.data);
-            } catch (e1) {}
-        }
-        try {
-            return JSON.stringify(res);
-        } catch (e2) {}
-    }
-    return String(res);
-}
-
-function normalizeStreamUrl(rawUrl, baseUrl) {
+function normalizeStreamUrl(rawUrl) {
     if (!rawUrl || typeof rawUrl !== "string") return "";
     var cleaned = rawUrl.trim().replace(/\\\//g, "/");
-    if (!cleaned) return "";
     if (cleaned.indexOf("//") === 0) {
         return "https:" + cleaned;
     }
     if (/^https?:\/\//i.test(cleaned)) {
         return cleaned;
     }
-    if (baseUrl && typeof baseUrl === "string") {
-        var cleanBase = baseUrl.trim().replace(/\\\//g, "/");
-        if (cleanBase.indexOf("//") === 0) cleanBase = "https:" + cleanBase;
-        var baseNoQuery = cleanBase.split("?")[0];
-        if (cleaned.charAt(0) === "/") {
-            var originMatch = baseNoQuery.match(/^(https?:\/\/[^/]+)/i);
-            return originMatch && originMatch[1] ? originMatch[1] + cleaned : "";
-        }
-        var dirMatch = baseNoQuery.match(/^(https?:\/\/[^?#]*\/)/i);
-        if (dirMatch && dirMatch[1]) {
-            return dirMatch[1] + cleaned;
-        }
-    }
     return "";
-}
-
-function extractHashFromUrl(url) {
-    if (!url || typeof url !== "string") return "";
-    var m = url.match(/[?&]hash=([a-zA-Z0-9_-]+)/i);
-    if (m && m[1]) return m[1];
-    var pathMatch = url.match(/\/([a-f0-9]{20,64})(?:[\/?#]|$)/i);
-    return pathMatch && pathMatch[1] ? pathMatch[1] : "";
 }
 
 function isHlsPlaylistUrl(url) {
@@ -179,17 +137,12 @@ function isHlsPlaylistUrl(url) {
     return /(?:\.m3u8|\/playlist\.m3u8|\/master\.m3u8|application\/vnd\.apple\.mpegurl|embed\.streamc\.xyz\/eyJ)/i.test(url);
 }
 
-function isDirectPlayableUrl(url) {
-    if (!url || typeof url !== "string") return false;
-    return isHlsPlaylistUrl(url) || /\.mp4(?:\?|$)/i.test(url);
-}
-
 function isPlayableStreamCandidate(url) {
     if (!url || typeof url !== "string") return false;
-    return isDirectPlayableUrl(url) || /streamaaa\d+\.png/i.test(url);
+    return isHlsPlaylistUrl(url) || /(?:\.mp4|streamaaa\d+\.png)/i.test(url);
 }
 
-function buildStreamHeaders(sourceUrl, isFormPost) {
+function buildStreamHeaders(sourceUrl) {
     var headers = {
         "User-Agent": DEFAULT_USER_AGENT,
         "Referer": "https://embed.streamc.xyz/",
@@ -205,202 +158,100 @@ function buildStreamHeaders(sourceUrl, isFormPost) {
             }
         }
     }
-    if (isFormPost) {
-        headers["Content-Type"] = "application/x-www-form-urlencoded";
-    }
     return headers;
 }
 
-function scoreStreamQuality(url) {
-    if (!url) return 0;
-    var score = 0;
-    if (/master\.m3u8(?:\?|$)/i.test(url)) score += 100;
-    if (/\.m3u8(?:\?|$)/i.test(url)) score += 60;
-    if (/\.mp4(?:\?|$)/i.test(url)) score += 40;
-    if (/(?:^|[^0-9])1080(?:p|i)?(?:[^0-9]|$)/i.test(url)) score += 30;
-    else if (/(?:^|[^0-9])720(?:p|i)?(?:[^0-9]|$)/i.test(url)) score += 20;
-    else if (/(?:^|[^0-9])480(?:p|i)?(?:[^0-9]|$)/i.test(url)) score += 10;
-    return score;
-}
-
-function pickBestVariantFromM3u8(m3u8Text, masterUrl) {
-    if (!m3u8Text || typeof m3u8Text !== "string" || m3u8Text.indexOf("#EXT-X-STREAM-INF") === -1) {
-        return masterUrl;
-    }
-    var lines = m3u8Text.split(/\r?\n/);
-    var variants = [];
-    var i, line, nextLine, bwMatch, resMatch, bw, height;
-
-    for (i = 0; i < lines.length; i++) {
-        line = lines[i].replace(/^\s+|\s+$/g, "");
-        if (line.indexOf("#EXT-X-STREAM-INF:") === 0) {
-            nextLine = "";
-            for (var j = i + 1; j < lines.length; j++) {
-                var cand = lines[j].replace(/^\s+|\s+$/g, "");
-                if (cand && cand.charAt(0) !== "#") {
-                    nextLine = cand;
-                    i = j;
-                    break;
-                }
-            }
-            if (nextLine) {
-                bwMatch = line.match(/BANDWIDTH=(\d+)/i);
-                resMatch = line.match(/RESOLUTION=\d+x(\d+)/i);
-                bw = bwMatch ? parseInt(bwMatch[1], 10) : 0;
-                height = resMatch ? parseInt(resMatch[1], 10) : 0;
-                var resolved = normalizeStreamUrl(nextLine, masterUrl);
-                if (resolved) {
-                    variants.push({
-                        url: resolved,
-                        bandwidth: bw,
-                        height: height
-                    });
-                }
-            }
-        }
-    }
-
-    if (!variants.length) return masterUrl;
-
-    // Ưu tiên 1080p -> 720p -> độ phân giải & bandwidth cao nhất
-    variants.sort(function (a, b) {
-        var aPref = (a.height === 1080) ? 2 : (a.height === 720 ? 1 : 0);
-        var bPref = (b.height === 1080) ? 2 : (b.height === 720 ? 1 : 0);
-        if (aPref !== bPref) return bPref - aPref;
-        if (a.height !== b.height) return b.height - a.height;
-        return b.bandwidth - a.bandwidth;
-    });
-
-    return variants[0].url;
-}
-
-function resolveMasterIfNeeded(streamUrl, sourceUrl) {
-    var finalUrl = normalizeStreamUrl(streamUrl, sourceUrl);
-    if (!finalUrl) return "";
-    if (/master\.m3u8(?:\?|$)/i.test(finalUrl) && typeof httpGet === "function") {
-        try {
-            var body = normalizeHttpBody(httpGet(finalUrl, buildStreamHeaders(sourceUrl || finalUrl, false)));
-            if (body) {
-                return pickBestVariantFromM3u8(body, finalUrl);
-            }
-        } catch (e) {}
-    }
-    return finalUrl;
-}
-
-function collectStreamCandidatesFromJson(jsonText, baseUrl) {
-    var list = [];
-    if (!jsonText || typeof jsonText !== "string") return list;
-
-    var addCandidate = function (raw) {
-        var norm = normalizeStreamUrl(raw, baseUrl);
-        if (norm && isPlayableStreamCandidate(norm) && list.indexOf(norm) === -1) {
-            list.push(norm);
-        }
-    };
-
+function findStreamUrlInJson(jsonText) {
+    if (!jsonText || typeof jsonText !== "string") return "";
     try {
         var parsed = JSON.parse(jsonText);
-        var priorityKeys = ["file", "url", "link", "src", "source", "stream", "hls", "m3u8", "master", "play_url", "video_url", "playlist"];
+        var found = "";
+        var priorityKeys = ["file", "url", "link", "src", "source", "stream", "hls", "m3u8", "play_url", "video_url"];
 
         var walk = function (node) {
-            if (!node) return;
+            if (found || !node) return;
+
             if (typeof node === "string") {
-                addCandidate(node);
+                var normalizedStr = normalizeStreamUrl(node);
+                if (normalizedStr && isPlayableStreamCandidate(normalizedStr)) {
+                    found = normalizedStr;
+                }
                 return;
             }
+
             if (Array.isArray(node)) {
                 for (var i = 0; i < node.length; i++) {
                     walk(node[i]);
+                    if (found) return;
                 }
                 return;
             }
+
             if (typeof node === "object") {
                 for (var p = 0; p < priorityKeys.length; p++) {
                     var keyName = priorityKeys[p];
                     if (typeof node[keyName] === "string") {
-                        addCandidate(node[keyName]);
+                        var candidate = normalizeStreamUrl(node[keyName]);
+                        if (candidate && isPlayableStreamCandidate(candidate)) {
+                            found = candidate;
+                            return;
+                        }
                     }
                 }
+
                 for (var key in node) {
                     if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
                     walk(node[key]);
+                    if (found) return;
                 }
             }
         };
 
         walk(parsed);
-    } catch (e) {}
-
-    return list;
+        return found;
+    } catch (e) {
+        return "";
+    }
 }
 
-function extractBestStreamFromText(text, baseUrl) {
+function extractStreamFromText(text) {
     if (!text || typeof text !== "string") return "";
 
-    var candidates = collectStreamCandidatesFromJson(text, baseUrl);
-    var patterns = [
-        /["']((?:https?:)?\/\/embed\.streamc\.xyz\/[A-Za-z0-9+/=_-]{20,})["']/gi,
-        /(?:file|source|src|hls|m3u8|master|play_url|video_url)\s*[:=]\s*["']([^"']+(?:\.m3u8|\.mp4|playlist\.m3u8|master\.m3u8|streamaaa\d+\.png)[^"']*)["']/gi,
-        /((?:https?:)?\/\/[^\s"'<>\\]+(?:\.m3u8|\.mp4|playlist\.m3u8|master\.m3u8|streamaaa\d+\.png)[^\s"'<>\\]*)/gi
-    ];
+    var streamUrl = findStreamUrlInJson(text);
+    if (streamUrl) return streamUrl;
 
-    var p, match, norm;
-    for (p = 0; p < patterns.length; p++) {
-        var re = patterns[p];
-        while ((match = re.exec(text)) !== null) {
-            if (match && match[1]) {
-                norm = normalizeStreamUrl(match[1], baseUrl);
-                if (norm && isPlayableStreamCandidate(norm) && candidates.indexOf(norm) === -1) {
-                    candidates.push(norm);
-                }
-            }
-        }
+    var playlistMatch = text.match(/["']((?:https?:)?\/\/embed\.streamc\.xyz\/[A-Za-z0-9+/=_-]{20,})["']/i);
+    if (playlistMatch && playlistMatch[1]) {
+        streamUrl = normalizeStreamUrl(playlistMatch[1]);
+        if (streamUrl) return streamUrl;
     }
 
-    if (!candidates.length) return "";
-
-    candidates.sort(function (a, b) {
-        return scoreStreamQuality(b) - scoreStreamQuality(a);
-    });
-
-    for (var i = 0; i < candidates.length; i++) {
-        if (isDirectPlayableUrl(candidates[i])) {
-            return resolveMasterIfNeeded(candidates[i], baseUrl);
-        }
+    var attrMatch = text.match(/(?:file|source|src|hls|play_url|video_url)\s*[:=]\s*["']([^"']+(?:\.m3u8|\.mp4|playlist\.m3u8|master\.m3u8|streamaaa\d+\.png)[^"']*)["']/i);
+    if (attrMatch && attrMatch[1]) {
+        streamUrl = normalizeStreamUrl(attrMatch[1]);
+        if (streamUrl) return streamUrl;
     }
 
-    return resolveMasterIfNeeded(candidates[0], baseUrl);
-}
-
-function buildHostRequestPayload(targetUrl, postBody, sourceUrl) {
-    var cleanTarget = normalizeStreamUrl(targetUrl, sourceUrl || "https://embed.streamc.xyz/") || targetUrl || "";
-    var bodyStr = postBody || "";
-    var payload = {
-        url: cleanTarget,
-        isEmbed: true,
-        postBody: bodyStr,
-        headers: buildStreamHeaders(sourceUrl || cleanTarget || "https://embed.streamc.xyz/", !!bodyStr)
-    };
-    var hash = extractHashFromUrl(cleanTarget) || extractHashFromUrl(bodyStr);
-    if (hash) {
-        payload.hash = hash;
+    var anyStreamMatch = text.match(/["']((?:https?:)?\/\/[^"'\s<>]+(?:\.m3u8|\.mp4|playlist\.m3u8|master\.m3u8|streamaaa\d+\.png)[^"'\s<>]*)["']/i);
+    if (anyStreamMatch && anyStreamMatch[1]) {
+        streamUrl = normalizeStreamUrl(anyStreamMatch[1]);
+        if (streamUrl) return streamUrl;
     }
-    return JSON.stringify(payload);
+
+    return "";
 }
 
 function parseEmbedLikeHtml(html, sourceUrl, isRootDetail) {
-    var headers = buildStreamHeaders(sourceUrl || "https://embed.streamc.xyz/", false);
-    var streamUrl = extractBestStreamFromText(html, sourceUrl || "https://embed.streamc.xyz/");
+    var headers = buildStreamHeaders(sourceUrl || "https://embed.streamc.xyz/");
+    var streamUrl = extractStreamFromText(html);
 
     if (streamUrl) {
-        var directFlag = isDirectPlayableUrl(streamUrl);
         var result = {
             url: streamUrl,
             headers: headers
         };
         if (!isRootDetail) {
-            result.isEmbed = !directFlag;
+            result.isEmbed = false;
         }
         if (isHlsPlaylistUrl(streamUrl)) {
             result.mimeType = "application/x-mpegURL";
@@ -408,99 +259,19 @@ function parseEmbedLikeHtml(html, sourceUrl, isRootDetail) {
         return JSON.stringify(result);
     }
 
-    var ajaxMatch = html.match(/(?:url|ajaxUrl|endpoint)\s*[:=]\s*["']([^"']*(?:ajax|embed)[^"']*\.php[^"']*)["']/i);
-    if (ajaxMatch && ajaxMatch[1] && !isRootDetail) {
-        var ajaxUrl = normalizeStreamUrl(ajaxMatch[1], sourceUrl || "https://embed.streamc.xyz/");
-        var hashFromHtml = extractHashFromUrl(html) || extractHashFromUrl(sourceUrl || "");
-        var postBody = hashFromHtml ? ("hash=" + encodeURIComponent(hashFromHtml)) : "";
-        return buildHostRequestPayload(ajaxUrl, postBody, sourceUrl || "https://embed.streamc.xyz/");
-    }
-
     var iframeMatch = html.match(/<iframe[^>]*src=["']([^"']+)["']/i);
     if (iframeMatch && iframeMatch[1]) {
-        var nextUrl = normalizeStreamUrl(iframeMatch[1], sourceUrl || "https://embed.streamc.xyz/");
+        var nextUrl = normalizeStreamUrl(iframeMatch[1]);
         if (nextUrl) {
-            return buildHostRequestPayload(nextUrl, "", sourceUrl || "https://embed.streamc.xyz/");
+            return JSON.stringify({
+                url: nextUrl,
+                isEmbed: true,
+                headers: headers
+            });
         }
     }
 
-    return isRootDetail ? "{}" : JSON.stringify({ url: "", postBody: "", isEmbed: false });
-}
-
-function embedtoexoplay(embedUrl, options) {
-    var opts = options || {};
-    var rawInput = embedUrl || "";
-    var targetUrl = normalizeStreamUrl(rawInput, "https://embed.streamc.xyz/") || rawInput;
-    var hash = opts.hash || extractHashFromUrl(targetUrl);
-    var postBody = typeof opts.postBody === "string" ? opts.postBody : "";
-
-    if (!targetUrl && hash) {
-        targetUrl = "https://embed.streamc.xyz/embed.php?hash=" + encodeURIComponent(hash);
-    }
-
-    // 1. Nếu đã là link trực tiếp (.m3u8 / .mp4)
-    if (targetUrl && isDirectPlayableUrl(targetUrl)) {
-        var directUrl = resolveMasterIfNeeded(targetUrl, targetUrl);
-        var directRes = {
-            url: directUrl,
-            isEmbed: false,
-            headers: buildStreamHeaders(targetUrl, false)
-        };
-        if (isHlsPlaylistUrl(directUrl)) {
-            directRes.mimeType = "application/x-mpegURL";
-        }
-        return JSON.stringify(directRes);
-    }
-
-    // 2. Nếu có httpPost / httpGet sẵn trong runtime, thử lấy stream trực tiếp trước
-    if (hash && typeof httpPost === "function") {
-        try {
-            var bodyToSend = postBody || JSON.stringify({ hash: hash });
-            var isForm = bodyToSend.charAt(0) !== "{";
-            var postHeaders = buildStreamHeaders(targetUrl || "https://embed.streamc.xyz/", isForm);
-            if (!isForm) postHeaders["Content-Type"] = "application/json";
-
-            var postResp = normalizeHttpBody(
-                httpPost("https://embed.streamc.xyz/embed.php", bodyToSend, postHeaders)
-            );
-            var postStream = extractBestStreamFromText(postResp, targetUrl || "https://embed.streamc.xyz/");
-            if (postStream) {
-                var postRes = {
-                    url: postStream,
-                    isEmbed: !isDirectPlayableUrl(postStream),
-                    headers: buildStreamHeaders(targetUrl || "https://embed.streamc.xyz/", false)
-                };
-                if (isHlsPlaylistUrl(postStream)) {
-                    postRes.mimeType = "application/x-mpegURL";
-                }
-                return JSON.stringify(postRes);
-            }
-        } catch (ePost) {}
-    }
-
-    if (targetUrl && typeof httpGet === "function") {
-        try {
-            var getResp = normalizeHttpBody(httpGet(targetUrl, buildStreamHeaders(targetUrl, false)));
-            var parsedGetJson = parseEmbedLikeHtml(getResp, targetUrl, false);
-            var parsedGet = JSON.parse(parsedGetJson);
-            if (parsedGet && parsedGet.url && !parsedGet.isEmbed) {
-                return parsedGetJson;
-            }
-        } catch (eGet) {}
-    }
-
-    // 3. Ủy quyền request cho host xử lý qua { url, isEmbed: true, postBody, headers }
-    if (targetUrl) {
-        var delegateBody = postBody || (hash ? ("hash=" + encodeURIComponent(hash)) : "");
-        return buildHostRequestPayload(targetUrl, delegateBody, "https://embed.streamc.xyz/");
-    }
-
-    return JSON.stringify({
-        url: "",
-        isEmbed: false,
-        postBody: "",
-        headers: buildStreamHeaders("https://embed.streamc.xyz/", false)
-    });
+    return isRootDetail ? "{}" : JSON.stringify({ url: "", isEmbed: false });
 }
 
 // =============================================================================
@@ -584,11 +355,9 @@ function parseMovieDetail(apiResponseJson) {
                 if (Array.isArray(serverItems)) {
                     serverItems.forEach(function (ep) {
                         if (!ep) return;
-                        var m3u8 = normalizeStreamUrl(ep.m3u8 || ep.link_m3u8 || "");
-                        var embed = normalizeStreamUrl(ep.embed || ep.link_embed || "");
-
-                        // Ưu tiên link m3u8 trực tiếp trước, chỉ dùng embed khi không có m3u8
-                        var link = m3u8 || embed;
+                        var embed = ep.embed || ep.link_embed || "";
+                        var m3u8 = ep.m3u8 || ep.link_m3u8 || "";
+                        var link = embed || m3u8;
 
                         if (link) {
                             episodes.push({
@@ -668,11 +437,11 @@ function parseDetailResponse(html) {
 function parseEmbedResponse(html, sourceUrl) {
     try {
         if (!html || typeof html !== "string") {
-            return JSON.stringify({ url: "", postBody: "", isEmbed: false });
+            return JSON.stringify({ url: "", isEmbed: false });
         }
         return parseEmbedLikeHtml(html, sourceUrl || "https://embed.streamc.xyz/", false);
     } catch (error) {
-        return JSON.stringify({ url: "", postBody: "", isEmbed: false });
+        return JSON.stringify({ url: "", isEmbed: false });
     }
 }
 
