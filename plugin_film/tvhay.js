@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin - TVHAY (ES5 - Complete)
+// VAAPP Plugin - TVHAY (ES5 - Complete with H.PRO Server)
 // =============================================================================
 
 var TVHAY_BASE_URL = "https://tvhay.buzz";
@@ -12,7 +12,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "tvhay_plugin",
         "name": "TVHAY",
-        "version": "1.2.0",
+        "version": "1.3.0",
         "baseUrl": TVHAY_BASE_URL,
         "iconUrl": TVHAY_BASE_URL + "/favicon.png",
         "isEnabled": true,
@@ -308,57 +308,83 @@ function _extractEmbedUrl(content, baseUrl) {
     return "";
 }
 
-function _buildFallbackServers(html, fallbackSlugOrUrl) {
+/**
+ * Bóc tách danh sách server từ HTML; nếu chưa có thì tạo sẵn server H.PRO (và S.PRO nếu có).
+ */
+function _extractOrBuildServers(html, fallbackSlugOrUrl) {
+    var safeHtml = String(html || "");
     var servers = [];
-    var episodes = [];
-    var seenUrls = {};
+    var sourceRegex = /<div[^>]*class=["'][^"']*source-container[^"']*["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/gi;
+    var srcMatch;
 
-    // 1. Tìm biến JS chứa link phát (vd: linkHPro, linkSPro)
-    var jsMatches = String(html || "").match(/(?:linkHPro|linkSPro|embedUrl|streamUrl)\s*=\s*["']([^"']+)["']/gi);
-    if (jsMatches) {
-        var i;
-        for (i = 0; i < jsMatches.length; i++) {
-            var valMatch = jsMatches[i].match(/=\s*["']([^"']+)["']/);
-            if (valMatch && valMatch[1]) {
-                var normJsUrl = _normalizeUrl(valMatch[1], TVHAY_BASE_URL);
-                if (normJsUrl && !seenUrls[normJsUrl]) {
-                    seenUrls[normJsUrl] = true;
-                    episodes.push({
-                        id: normJsUrl,
-                        name: "Server " + (episodes.length + 1),
-                        slug: "server-" + (episodes.length + 1)
-                    });
-                }
+    while ((srcMatch = sourceRegex.exec(safeHtml)) !== null) {
+        var srcBlock = srcMatch[1];
+        var srcTitleMatch = srcBlock.match(/<div[^>]*class=["'][^"']*source-title[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+        var serverName = srcTitleMatch ? _stripTags(srcTitleMatch[1]) : "H.PRO";
+
+        var episodes = [];
+        var epRegex = /<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+        var epMatch;
+        while ((epMatch = epRegex.exec(srcBlock)) !== null) {
+            var epHref = _trim(epMatch[1]);
+            var epName = _stripTags(epMatch[2]);
+            if (epHref && epName) {
+                episodes.push({
+                    id: _normalizeUrl(epHref, TVHAY_BASE_URL),
+                    name: epName,
+                    slug: epName.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+                });
             }
         }
-    }
 
-    // 2. Tìm thẻ iframe / embed nếu chưa có
-    if (episodes.length === 0) {
-        var iframeSrc = _extractEmbedUrl(html, TVHAY_BASE_URL);
-        if (iframeSrc) {
-            episodes.push({
-                id: iframeSrc,
-                name: "FULL",
-                slug: "full"
+        if (episodes.length > 0) {
+            servers.push({
+                name: serverName,
+                episodes: episodes
             });
         }
     }
 
-    // 3. Nếu trang chi tiết chưa render player, tạo tập trỏ về chính trang/slug để App gọi parseDetailResponse()
-    if (episodes.length === 0 && fallbackSlugOrUrl) {
-        episodes.push({
-            id: getUrlDetail(fallbackSlugOrUrl),
-            name: "FULL",
-            slug: "full"
+    if (servers.length > 0) {
+        return servers;
+    }
+
+    var hproMatch = safeHtml.match(/linkHPro\s*=\s*["']([^"']+)["']/i);
+    var sproMatch = safeHtml.match(/linkSPro\s*=\s*["']([^"']+)["']/i);
+    var iframeSrc = _extractEmbedUrl(safeHtml, TVHAY_BASE_URL);
+
+    var hproUrl = _normalizeUrl(
+        (hproMatch && hproMatch[1]) || iframeSrc || (fallbackSlugOrUrl ? getUrlDetail(fallbackSlugOrUrl) : ""),
+        TVHAY_BASE_URL
+    );
+
+    if (hproUrl) {
+        servers.push({
+            name: "H.PRO",
+            episodes: [
+                {
+                    id: hproUrl,
+                    name: "FULL",
+                    slug: "full"
+                }
+            ]
         });
     }
 
-    if (episodes.length > 0) {
-        servers.push({
-            name: "Mặc định",
-            episodes: episodes
-        });
+    if (sproMatch && sproMatch[1]) {
+        var sproUrl = _normalizeUrl(sproMatch[1], TVHAY_BASE_URL);
+        if (sproUrl) {
+            servers.push({
+                name: "S.PRO",
+                episodes: [
+                    {
+                        id: sproUrl,
+                        name: "FULL",
+                        slug: "full"
+                    }
+                ]
+            });
+        }
     }
 
     return servers;
@@ -459,42 +485,7 @@ function parseMovieDetail(html) {
             }
         }
 
-        var servers = [];
-        var sourceRegex = /<div[^>]*class=["'][^"']*source-container[^"']*["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/gi;
-        var srcMatch;
-
-        while ((srcMatch = sourceRegex.exec(safeHtml)) !== null) {
-            var srcBlock = srcMatch[1];
-            var srcTitleMatch = srcBlock.match(/<div[^>]*class=["'][^"']*source-title[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
-            var serverName = srcTitleMatch ? _stripTags(srcTitleMatch[1]) : "Server";
-
-            var episodes = [];
-            var epRegex = /<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-            var epMatch;
-            while ((epMatch = epRegex.exec(srcBlock)) !== null) {
-                var epHref = _trim(epMatch[1]);
-                var epName = _stripTags(epMatch[2]);
-                if (epHref && epName) {
-                    episodes.push({
-                        id: _normalizeUrl(epHref, TVHAY_BASE_URL),
-                        name: epName,
-                        slug: epName.toLowerCase().replace(/[^a-z0-9]+/g, "-")
-                    });
-                }
-            }
-
-            if (episodes.length > 0) {
-                servers.push({
-                    name: serverName,
-                    episodes: episodes
-                });
-            }
-        }
-
-        // Luôn tạo fallback server/episode nếu HTML chưa có danh sách tập rõ ràng
-        if (servers.length === 0) {
-            servers = _buildFallbackServers(safeHtml, idFromCanonical);
-        }
+        var servers = _extractOrBuildServers(safeHtml, idFromCanonical);
 
         return JSON.stringify({
             id: idFromCanonical || "slug-phim",
