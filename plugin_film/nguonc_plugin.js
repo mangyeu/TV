@@ -1,9 +1,9 @@
 // =============================================================================
-// VAAPP Plugin - NguonC (ES5) - Full /api & movie.episodes[].items
+// VAAPP Plugin - NguonC (ES5) - Full /api, movie.episodes[].items & embed player
 // =============================================================================
 
 var NGUONC_BASE_URL = "https://phim.nguonc.com";
-var NGUONC_EMBED_ORIGIN = "https://embed10.streamc.xyz";
+var NGUONC_EMBED_ORIGIN = "https://embed.streamc.xyz";
 
 // =============================================================================
 // NHÓM 1: CẤU HÌNH (Config & Metadata)
@@ -13,14 +13,14 @@ function getManifest() {
     return JSON.stringify({
         "id": "nguonc_phim",
         "name": "NGUỒN C",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "baseUrl": NGUONC_BASE_URL,
         "iconUrl": "https://img.nguonc.com/images/img-6f4dad12be11077f1fd5ff0bc0c4f8d72b9708c882e65dc1bdbad6bac79e1455.png",
         "isEnabled": true,
         "isAdult": false,
         "type": "MOVIE",
         "layoutType": "VERTICAL",
-        "playerType": "auto"
+        "playerType": "embed"
     });
 }
 
@@ -111,7 +111,7 @@ function getUrlCountries() { return ""; }
 function getUrlYears() { return ""; }
 
 // =============================================================================
-// HỖ TRỢ PARSE & STREAM (ES5)
+// HỖ TRỢ PARSE & EMBED STREAM (ES5)
 // =============================================================================
 
 function decodeHtmlEntities(str) {
@@ -125,6 +125,11 @@ function decodeHtmlEntities(str) {
         .replace(/&gt;/g, ">")
         .replace(/\s+/g, " ")
         .trim();
+}
+
+function stripHtmlTags(str) {
+    if (!str) return "";
+    return decodeHtmlEntities(String(str).replace(/<[^>]+>/g, " "));
 }
 
 function normalizeUrl(url) {
@@ -158,7 +163,7 @@ function detectStreamMimeType(url) {
     if (lower.indexOf(".mp4") !== -1) {
         return "video/mp4";
     }
-    return "";
+    return "text/html";
 }
 
 function isMediaUrl(url) {
@@ -192,36 +197,35 @@ function getOriginFromUrl(url, fallback) {
     return (m && m[1]) ? m[1] : fallback;
 }
 
-function pickStreamCandidateFromObject(obj) {
+function pickEmbedOrStreamFromObject(obj) {
     if (!obj || typeof obj !== "object") return "";
-    var direct = obj.m3u8 || obj.link_m3u8 || obj.hls || obj.url || obj.file || obj.src || obj.source || obj.embed || obj.link_embed || "";
+    var direct = obj.embed || obj.link_embed || obj.m3u8 || obj.link_m3u8 || obj.url || obj.file || obj.src || obj.source || "";
     if (direct) return String(direct);
 
     if (obj.data && typeof obj.data === "object") {
-        var nested = pickStreamCandidateFromObject(obj.data);
+        var nested = pickEmbedOrStreamFromObject(obj.data);
         if (nested) return nested;
     }
     if (obj.sources && obj.sources.length) {
         var first = obj.sources[0];
         if (typeof first === "string") return first;
         if (first && typeof first === "object") {
-            return first.file || first.url || first.src || "";
+            return first.embed || first.file || first.url || first.src || "";
         }
     }
     return "";
 }
 
-function buildStreamResultJson(url, options) {
+function buildEmbedResultJson(url, options) {
     var opts = options || {};
     var normalized = normalizeUrl(url);
-    var mime = opts.mimeType || detectStreamMimeType(normalized);
-    var isEmbed = !!opts.isEmbed;
+    var isEmbed = opts.isEmbed !== undefined ? !!opts.isEmbed : true;
+    var mime = opts.mimeType || (isEmbed ? "text/html" : detectStreamMimeType(normalized));
     var refOrigin = getOriginFromUrl(normalized, NGUONC_EMBED_ORIGIN);
-    var headers = opts.headers || (
-        isEmbed
-            ? { "Referer": NGUONC_BASE_URL + "/" }
-            : { "Referer": refOrigin + "/", "Origin": refOrigin }
-    );
+    var headers = opts.headers || {
+        "Referer": NGUONC_BASE_URL + "/",
+        "Origin": refOrigin
+    };
 
     return JSON.stringify({
         url: normalized,
@@ -239,7 +243,7 @@ function normalizeExternalIds(filmObj) {
     var imdb = (src.imdb && typeof src.imdb === "object") ? src.imdb : null;
 
     var tmdbId = (tmdb && tmdb.id !== null && tmdb.id !== undefined) ? (parseInt(tmdb.id, 10) || null) : null;
-    var tmdbSeason = (tmdb && tmdb.season !== null && tmdb.season !== undefined) ? (parseInt(tmdb.season, 10)) : null;
+    var tmdbSeason = (tmdb && tmdb.season !== null && tmdb.season !== undefined) ? parseInt(tmdb.season, 10) : null;
     if (tmdbSeason !== null && isNaN(tmdbSeason)) tmdbSeason = null;
 
     return {
@@ -254,6 +258,28 @@ function normalizeExternalIds(filmObj) {
             url: imdb.url || null
         } : null
     };
+}
+
+function extractCategoriesText(categoryField) {
+    var names = [];
+    var key, grp, list, i;
+
+    if (!categoryField) return "";
+    if (typeof categoryField === "string") return decodeHtmlEntities(categoryField);
+
+    if (typeof categoryField === "object") {
+        for (key in categoryField) {
+            if (!categoryField.hasOwnProperty(key)) continue;
+            grp = categoryField[key] || {};
+            list = grp.list || grp.items || [];
+            for (i = 0; i < list.length; i++) {
+                if (list[i] && list[i].name) {
+                    names.push(decodeHtmlEntities(list[i].name));
+                }
+            }
+        }
+    }
+    return names.join(", ");
 }
 
 // =============================================================================
@@ -310,7 +336,6 @@ function parseListResponse(html) {
             });
         }
 
-        // Fallback HTML nếu nguồn trả trang danh sách
         var htmlItems = [];
         var seen = {};
         var regex = /href="(?:https?:\/\/phim\.nguonc\.com)?\/phim\/([^"\/?#]+)"/gi;
@@ -367,9 +392,9 @@ function parseMovieDetail(html) {
 
                     for (j = 0; j < rawEps.length; j++) {
                         var ep = rawEps[j] || {};
-                        var epStream = ep.m3u8 || ep.link_m3u8 || "";
-                        var epEmbed = ep.embed || ep.link_embed || ep.url || "";
-                        var epLink = epStream || epEmbed;
+                        var epEmbed = normalizeUrl(ep.embed || ep.link_embed || ep.url || "");
+                        var epStream = normalizeUrl(ep.m3u8 || ep.link_m3u8 || "");
+                        var epLink = epEmbed || epStream;
                         var epNameRaw = ep.name !== undefined && ep.name !== null ? String(ep.name).trim() : "";
                         var epLabel = epNameRaw
                             ? (epNameRaw.toLowerCase().indexOf("tập") === 0 ? epNameRaw : ("Tập " + epNameRaw))
@@ -379,8 +404,9 @@ function parseMovieDetail(html) {
                             id: epLink || (apiSlug + "#s" + i + "-e" + j),
                             name: decodeHtmlEntities(epLabel),
                             slug: ep.slug || ("tap-" + (j + 1)),
-                            embedUrl: normalizeUrl(epEmbed),
-                            streamUrl: normalizeUrl(epStream)
+                            embedUrl: epEmbed,
+                            streamUrl: epStream,
+                            playerType: "embed"
                         });
                     }
 
@@ -394,36 +420,39 @@ function parseMovieDetail(html) {
 
                 var poster = normalizeUrl(filmObj.thumb_url || filmObj.poster_url || filmObj.posterUrl || "");
                 var backdrop = normalizeUrl(filmObj.poster_url || filmObj.thumb_url || poster);
+                var statusText = filmObj.current_episode || filmObj.episode_current || filmObj.status || "";
 
                 return JSON.stringify({
                     id: apiSlug || filmObj.name || filmObj.title,
                     title: decodeHtmlEntities(filmObj.name || filmObj.title),
                     posterUrl: poster,
                     backdropUrl: backdrop,
-                    description: decodeHtmlEntities(filmObj.description || ""),
+                    description: stripHtmlTags(filmObj.description || ""),
                     servers: apiServers,
                     quality: decodeHtmlEntities(filmObj.quality || ""),
                     year: parseInt(filmObj.year, 10) || 0,
                     rating: 0,
-                    status: decodeHtmlEntities(filmObj.episode_current || filmObj.status || ""),
+                    status: decodeHtmlEntities(statusText),
                     duration: decodeHtmlEntities(filmObj.time || filmObj.duration || ""),
                     casts: decodeHtmlEntities(filmObj.casts || ""),
                     director: decodeHtmlEntities(filmObj.director || ""),
-                    category: "",
+                    category: extractCategoriesText(filmObj.category),
+                    playerType: "embed",
                     tmdb: extIds.tmdb,
                     imdb: extIds.imdb
                 });
             }
         }
 
-        // Fallback HTML nếu nguồn không trả JSON
         var title = extractTagText(src, /<h1[^>]*id="nc-film-title"[^>]*>([\s\S]*?)<\/h1>/i)
             || extractTagText(src, /<title>([\s\S]*?)<\/title>/i);
         var slug = extractTagText(src, /data-film-slug="([^"]+)"/i);
         var posterUrl = normalizeUrl(
             extractTagText(src, /<meta\s+property="og:image"\s+content="([^"]+)"/i)
         );
-        var description = extractTagText(src, /<meta\s+name="description"\s+content="([^"]+)"/i);
+        var description = stripHtmlTags(
+            extractTagText(src, /<meta\s+name="description"\s+content="([^"]+)"/i)
+        );
 
         return JSON.stringify({
             id: slug || title,
@@ -431,11 +460,12 @@ function parseMovieDetail(html) {
             posterUrl: posterUrl,
             backdropUrl: posterUrl,
             description: description,
+            playerType: "embed",
             servers: []
         });
     } catch (e) {
         return JSON.stringify({
-            id: "", title: "", posterUrl: "", backdropUrl: "", description: "", servers: []
+            id: "", title: "", posterUrl: "", backdropUrl: "", description: "", playerType: "embed", servers: []
         });
     }
 }
@@ -444,20 +474,37 @@ function parseDetailResponse(html) {
     try {
         var raw = String(html || "").trim();
         if (!raw) {
-            return buildStreamResultJson("", { isEmbed: false });
+            return buildEmbedResultJson("", { isEmbed: true });
+        }
+
+        if (raw.indexOf("http://") === 0 || raw.indexOf("https://") === 0) {
+            var directUrl = raw.split(/\s+/)[0];
+            var isDirectMedia = isMediaUrl(directUrl);
+            return buildEmbedResultJson(directUrl, {
+                isEmbed: !isDirectMedia,
+                mimeType: detectStreamMimeType(directUrl)
+            });
         }
 
         if (raw.charAt(0) === "{") {
             var jsonObj = safeParseJson(raw, null);
             if (!jsonObj || isApiErrorPayload(jsonObj)) {
-                return buildStreamResultJson("", { isEmbed: false });
+                return buildEmbedResultJson("", { isEmbed: true });
             }
 
-            var candidateUrl = pickStreamCandidateFromObject(jsonObj);
+            var candidateUrl = pickEmbedOrStreamFromObject(jsonObj);
+            if (!candidateUrl && jsonObj.movie && jsonObj.movie.episodes && jsonObj.movie.episodes.length > 0) {
+                var firstSrv = jsonObj.movie.episodes[0] || {};
+                var firstItems = firstSrv.items || firstSrv.server_data || [];
+                if (firstItems.length > 0) {
+                    candidateUrl = pickEmbedOrStreamFromObject(firstItems[0]);
+                }
+            }
+
             if (candidateUrl) {
                 var normalizedJsonUrl = normalizeUrl(candidateUrl);
                 var directMedia = isMediaUrl(normalizedJsonUrl);
-                return buildStreamResultJson(normalizedJsonUrl, {
+                return buildEmbedResultJson(normalizedJsonUrl, {
                     isEmbed: jsonObj.isEmbed !== undefined ? !!jsonObj.isEmbed : !directMedia,
                     postBody: jsonObj.postBody || "",
                     mimeType: jsonObj.mimeType || detectStreamMimeType(normalizedJsonUrl),
@@ -467,25 +514,25 @@ function parseDetailResponse(html) {
             }
         }
 
-        var streamUrl = findMediaUrlInText(raw);
-        if (streamUrl) {
-            return buildStreamResultJson(streamUrl, {
-                isEmbed: false,
-                mimeType: detectStreamMimeType(streamUrl)
-            });
-        }
-
         var iframeUrl = findIframeSrcInText(raw);
         if (iframeUrl) {
-            return buildStreamResultJson(iframeUrl, {
+            return buildEmbedResultJson(iframeUrl, {
                 isEmbed: true,
                 headers: { "Referer": NGUONC_BASE_URL + "/" }
             });
         }
 
-        return buildStreamResultJson("", { isEmbed: false });
+        var streamUrl = findMediaUrlInText(raw);
+        if (streamUrl) {
+            return buildEmbedResultJson(streamUrl, {
+                isEmbed: false,
+                mimeType: detectStreamMimeType(streamUrl)
+            });
+        }
+
+        return buildEmbedResultJson("", { isEmbed: true });
     } catch (e) {
-        return buildStreamResultJson("", { isEmbed: false });
+        return buildEmbedResultJson("", { isEmbed: true });
     }
 }
 
@@ -494,12 +541,20 @@ function parseEmbedResponse(html, sourceUrl) {
         var text = String(html || "");
         var ref = sourceUrl || (NGUONC_BASE_URL + "/");
         if (!text) {
-            return buildStreamResultJson("", { isEmbed: false });
+            return buildEmbedResultJson(ref, { isEmbed: true });
+        }
+
+        var nextIframe = findIframeSrcInText(text);
+        if (nextIframe) {
+            return buildEmbedResultJson(nextIframe, {
+                isEmbed: true,
+                headers: { "Referer": ref }
+            });
         }
 
         var streamUrl = findMediaUrlInText(text);
         if (streamUrl) {
-            return buildStreamResultJson(streamUrl, {
+            return buildEmbedResultJson(streamUrl, {
                 isEmbed: false,
                 mimeType: detectStreamMimeType(streamUrl),
                 headers: {
@@ -509,17 +564,9 @@ function parseEmbedResponse(html, sourceUrl) {
             });
         }
 
-        var nextIframe = findIframeSrcInText(text);
-        if (nextIframe) {
-            return buildStreamResultJson(nextIframe, {
-                isEmbed: true,
-                headers: { "Referer": ref }
-            });
-        }
-
-        return buildStreamResultJson("", { isEmbed: false });
+        return buildEmbedResultJson(ref, { isEmbed: true });
     } catch (e) {
-        return buildStreamResultJson("", { isEmbed: false });
+        return buildEmbedResultJson(sourceUrl || "", { isEmbed: true });
     }
 }
 
