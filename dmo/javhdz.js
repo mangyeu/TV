@@ -6,7 +6,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "baseUrl": "https://javhdz.today",
         "iconUrl": "https://javhdz.today/favicon.ico",
         "isEnabled": true,
@@ -67,12 +67,12 @@ function getFilterConfig() {
 }
 
 // =============================================================================
-// NHÓM 2: SINH URL (App gọi hàm → nhận URL → tự fetch HTTP)
+// NHÓM 2: SINH URL (App gọi hàm -> nhận URL -> tự fetch HTTP)
 // =============================================================================
 
 function getUrlList(slug, filtersJson) {
     var filters = JSON.parse(filtersJson || "{}");
-    var page = parseInt(filters.page) || 1;
+    var page = parseInt(filters.page, 10) || 1;
     var sortPath = (filters.sort && filters.sort !== 'recent') ? (filters.sort + '/') : '';
 
     var targetSlug = slug || 'recent';
@@ -112,7 +112,7 @@ function getUrlList(slug, filtersJson) {
 
 function getUrlSearch(keyword, filtersJson) {
     var filters = JSON.parse(filtersJson || "{}");
-    var page = parseInt(filters.page) || 1;
+    var page = parseInt(filters.page, 10) || 1;
     var url = "https://javhdz.today/search/video/?s=" + encodeURIComponent(keyword) + "&ajax=1";
     if (page > 1) {
         url += "&page=" + page;
@@ -132,12 +132,68 @@ function getUrlCountries() { return ""; }
 function getUrlYears() { return ""; }
 
 // =============================================================================
-// NHÓM 3: PARSER (App fetch URL xong → ném HTML/JSON thô vào đây → bạn parse)
+// NHÓM 3: PARSER & ES5 EMBED GUARD
 // =============================================================================
 
 var DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 var AD_URL_REGEX = /(doubleclick\.net|googlesyndication\.com|adnxs\.com|exoclick\.com|exosrv\.com|juicyads\.com|trafficjunky\.com|popads\.net|popcash\.net|hilltopads\.net|propellerads\.com|tsyndicate\.com|adtng\.com|plugrush\.com|ero-advertising\.com|\/vast|vpaid|ima3|preroll|midroll|postroll|\/ads(\/|\?|$)|adserver|clickid)/i;
+
+// JS Guard ES5 để app inject vào WebView khi mở trang embed
+var EMBED_GUARD_JS = [
+    "(function () {",
+    "    var BLOCKED = /doubleclick|googlesyndication|exoclick|exosrv|juicyads|trafficjunky|popads|popcash|hilltopads|propellerads|tsyndicate|adtng|vast|vpaid/i;",
+    "    try { window.open = function () { return null; }; } catch (e) {}",
+    "    try { window.alert = window.confirm = function () { return false; }; } catch (e) {}",
+    "    var origCreateElement = document.createElement;",
+    "    document.createElement = function (tag) {",
+    "        var el = origCreateElement.call(document, tag);",
+    "        if (String(tag).toLowerCase() === 'iframe' && typeof Object.defineProperty === 'function') {",
+    "            var desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'src');",
+    "            if (desc && desc.set) {",
+    "                try {",
+    "                    Object.defineProperty(el, 'src', {",
+    "                        set: function (val) {",
+    "                            if (BLOCKED.test(String(val))) return;",
+    "                            desc.set.call(this, val);",
+    "                        },",
+    "                        get: desc.get",
+    "                    });",
+    "                } catch (e) {}",
+    "            }",
+    "        }",
+    "        return el;",
+    "    };",
+    "    function hideOverlays() {",
+    "        var i, nodes, el, style, z;",
+    "        nodes = document.querySelectorAll('a[target=\"_blank\"], [onclick*=\"window.open\"]');",
+    "        for (i = 0; i < nodes.length; i++) {",
+    "            if (nodes[i] && nodes[i].parentNode) {",
+    "                nodes[i].parentNode.removeChild(nodes[i]);",
+    "            }",
+    "        }",
+    "        nodes = document.querySelectorAll('div, section, ins');",
+    "        for (i = 0; i < nodes.length; i++) {",
+    "            el = nodes[i];",
+    "            if (!el || !el.querySelector || el.querySelector('video')) continue;",
+    "            style = window.getComputedStyle ? window.getComputedStyle(el) : el.style;",
+    "            z = parseInt(style.zIndex, 10) || 0;",
+    "            if ((style.position === 'fixed' || style.position === 'sticky') && z >= 999) {",
+    "                el.style.setProperty('display', 'none', 'important');",
+    "            }",
+    "        }",
+    "    }",
+    "    var Observer = window.MutationObserver || window.WebKitMutationObserver;",
+    "    if (Observer && (document.documentElement || document.body)) {",
+    "        var obs = new Observer(hideOverlays);",
+    "        obs.observe(document.documentElement || document.body, { childList: true, subtree: true });",
+    "    }",
+    "    if (document.addEventListener) {",
+    "        document.addEventListener('DOMContentLoaded', hideOverlays, false);",
+    "        window.addEventListener('load', hideOverlays, false);",
+    "    }",
+    "})();"
+].join("\n");
 
 var PluginUtils = {
     cleanText: function (text) {
@@ -325,14 +381,14 @@ function parseListResponse(html) {
 
         if (pagNav) {
             var activeMatch = pagNav.match(/<li[^>]*class="[^"]*active[^"]*"[^>]*>\s*<(?:a|span)[^>]*>(\d+)<\/(?:a|span)>/i);
-            if (activeMatch) currentPage = parseInt(activeMatch[1]) || 1;
+            if (activeMatch) currentPage = parseInt(activeMatch[1], 10) || 1;
 
             var pageLinks = pagNav.match(/href="[^"]*\/(\d+)\/?[^"]*"/g);
             if (pageLinks) {
                 for (var j = 0; j < pageLinks.length; j++) {
                     var pMatch = pageLinks[j].match(/\/(\d+)\/?"/);
                     if (pMatch) {
-                        var p = parseInt(pMatch[1]);
+                        var p = parseInt(pMatch[1], 10);
                         if (p > totalPages) totalPages = p;
                     }
                 }
@@ -343,7 +399,7 @@ function parseListResponse(html) {
                 for (var j = 0; j < queryPageLinks.length; j++) {
                     var pMatch = queryPageLinks[j].match(/(?:[?&]|&)page=(\d+)/);
                     if (pMatch) {
-                        var p = parseInt(pMatch[1]);
+                        var p = parseInt(pMatch[1], 10);
                         if (p > totalPages) totalPages = p;
                     }
                 }
@@ -356,7 +412,7 @@ function parseListResponse(html) {
                 for (var k = 0; k < queryPages.length; k++) {
                     var qMatch = queryPages[k].match(/page=(\d+)/);
                     if (qMatch) {
-                        var qp = parseInt(qMatch[1]);
+                        var qp = parseInt(qMatch[1], 10);
                         if (qp > totalPages) totalPages = qp;
                     }
                 }
@@ -469,6 +525,7 @@ function parseDetailResponse(html, sourceUrl) {
         var hostUrl = sourceUrl || "";
         var embedUrl = PluginUtils.findEmbedUrl(html, hostUrl || "https://javhdz.today/");
         if (embedUrl) hostUrl = embedUrl;
+        var isSafeEmbed = Boolean(hostUrl) && !PluginUtils.isAdUrl(hostUrl);
 
         return JSON.stringify({
             url: hostUrl,
@@ -477,13 +534,15 @@ function parseDetailResponse(html, sourceUrl) {
                 "Referer": "https://javhdz.today/"
             },
             subtitles: [],
-            isEmbed: Boolean(hostUrl) && !PluginUtils.isAdUrl(hostUrl)
+            isEmbed: isSafeEmbed,
+            injectJs: isSafeEmbed ? EMBED_GUARD_JS : ""
         });
     } catch (e) {
         return JSON.stringify({
             url: sourceUrl || "",
             headers: {},
-            subtitles: []
+            subtitles: [],
+            injectJs: ""
         });
     }
 }
@@ -501,7 +560,8 @@ function parseEmbedResponse(html, sourceUrl) {
                 },
                 subtitles: [],
                 isEmbed: false,
-                mimeType: stream.mimeType
+                mimeType: stream.mimeType,
+                injectJs: ""
             });
         }
 
@@ -514,21 +574,24 @@ function parseEmbedResponse(html, sourceUrl) {
                     "Referer": baseUrl
                 },
                 subtitles: [],
-                isEmbed: true
+                isEmbed: true,
+                injectJs: EMBED_GUARD_JS
             });
         }
 
+        var isSafeEmbed = Boolean(sourceUrl) && !PluginUtils.isAdUrl(sourceUrl);
         return JSON.stringify({
-            url: sourceUrl || "",
+            url: isSafeEmbed ? sourceUrl : "",
             headers: {
                 "User-Agent": DEFAULT_UA,
                 "Referer": "https://javhdz.today/"
             },
             subtitles: [],
-            isEmbed: Boolean(sourceUrl) && !PluginUtils.isAdUrl(sourceUrl)
+            isEmbed: isSafeEmbed,
+            injectJs: isSafeEmbed ? EMBED_GUARD_JS : ""
         });
     } catch (e) {
-        return JSON.stringify({ url: "", isEmbed: false });
+        return JSON.stringify({ url: "", isEmbed: false, injectJs: "" });
     }
 }
 
