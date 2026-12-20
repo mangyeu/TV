@@ -26,7 +26,7 @@ function getManifest() {
         "isAdult": true,
         "type": "MOVIE",
         "layoutType": "HORIZONTAL",
-        "playerType": "embed"
+        "playerType": "embedtoexoplay"
     });
 }
 
