@@ -1,575 +1,378 @@
 // =============================================================================
-// VAAPP Plugin - NguonC (ES5) - Full /api, movie.episodes[].items & embed player
-// =============================================================================
-
-var NGUONC_BASE_URL = "https://phim.nguonc.com";
-var NGUONC_EMBED_ORIGIN = "https://embed.streamc.xyz";
-
-// =============================================================================
-// NHÓM 1: CẤU HÌNH (Config & Metadata)
+// CONFIGURATION & METADATA
 // =============================================================================
 
 function getManifest() {
     return JSON.stringify({
-        "id": "nguonc_phim",
-        "name": "NGUỒN C",
-        "version": "1.2.0",
-        "baseUrl": NGUONC_BASE_URL,
-        "iconUrl": "https://img.nguonc.com/images/img-6f4dad12be11077f1fd5ff0bc0c4f8d72b9708c882e65dc1bdbad6bac79e1455.png",
+        "id": "nguonc",
+        "name": "Phim NguonC",
+        "version": "1.1.5",
+        "baseUrl": "https://phim.nguonc.com",
+        "iconUrl": "https://raw.githubusercontent.com/youngbi/repo/main/plugins/nguonC.png",
         "isEnabled": true,
-        "isAdult": false,
         "type": "MOVIE",
-        "layoutType": "VERTICAL",
         "playerType": "embed"
     });
 }
 
 function getHomeSections() {
     return JSON.stringify([
-        { slug: "phim-moi-cap-nhat", title: "Mới Cập Nhật", type: "Horizontal", path: "root" },
-        { slug: "phim-bo", title: "Phim Bộ Mới", type: "Horizontal", path: "danh-sach" },
-        { slug: "phim-le", title: "Phim Lẻ Mới", type: "Horizontal", path: "danh-sach" },
-        { slug: "tv-shows", title: "TV Shows", type: "Horizontal", path: "danh-sach" }
+        { slug: 'phim-le', title: 'Phim Lẻ', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'phim-bo', title: 'Phim Bộ', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'tv-shows', title: 'TV Shows', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'hoat-hinh', title: 'Hoạt Hình', type: 'Horizontal', path: 'the-loai' },
+        { slug: 'phim-moi-cap-nhat', title: 'Phim Mới Cập Nhật', type: 'Grid', path: 'phim-moi-cap-nhat' }
     ]);
 }
 
 function getPrimaryCategories() {
     return JSON.stringify([
-        { name: "Hoạt Hình", slug: "hoat-hinh", path: "the-loai" },
-        { name: "Hài", slug: "phim-hai", path: "the-loai" },
-        { name: "Hành Động", slug: "hanh-dong", path: "the-loai" },
-        { name: "Phiêu Lưu", slug: "phieu-luu", path: "the-loai" },
-        { name: "Kinh Dị", slug: "kinh-di", path: "the-loai" },
-        { name: "Tình Cảm", slug: "tinh-cam", path: "the-loai" },
-        { name: "Khoa Học Viễn Tưởng", slug: "khoa-hoc-vien-tuong", path: "the-loai" },
-        { name: "Tâm Lý", slug: "tam-ly", path: "the-loai" }
+        { name: 'Phim lẻ', slug: 'phim-le' },
+        { name: 'Phim bộ', slug: 'phim-bo' },
+        { name: 'TV Shows', slug: 'tv-shows' },
+        { name: 'Hoạt hình', slug: 'hoat-hinh' }
     ]);
 }
 
 function getFilterConfig() {
-    return JSON.stringify({ sort: [], category: [] });
-}
-
-// =============================================================================
-// NHÓM 2: SINH URL (/api)
-// =============================================================================
-
-function safeParseJson(str, fallback) {
-    if (!str || typeof str !== "string") return fallback;
-    try {
-        return JSON.parse(str);
-    } catch (e) {
-        return fallback;
-    }
-}
-
-function getUrlList(slug, filtersJson) {
-    var filters = safeParseJson(filtersJson, {});
-    var page = parseInt(filters.page, 10) || 1;
-    var pathPrefix = filters.path || "danh-sach";
-    var base;
-
-    if (pathPrefix === "root" || slug === "phim-moi-cap-nhat") {
-        base = NGUONC_BASE_URL + "/api/films/phim-moi-cap-nhat";
-    } else if (
-        pathPrefix === "danh-sach" ||
-        pathPrefix === "the-loai" ||
-        pathPrefix === "quoc-gia" ||
-        pathPrefix === "nam-phat-hanh" ||
-        pathPrefix === "ngon-ngu"
-    ) {
-        base = NGUONC_BASE_URL + "/api/films/" + pathPrefix + "/" + encodeURIComponent(slug);
-    } else {
-        base = NGUONC_BASE_URL + "/api/films/danh-sach/" + encodeURIComponent(slug);
-    }
-
-    return base + "?page=" + page;
-}
-
-function getUrlSearch(keyword, filtersJson) {
-    var filters = safeParseJson(filtersJson, {});
-    var page = parseInt(filters.page, 10) || 1;
-    return NGUONC_BASE_URL + "/api/films/search?keyword=" +
-        encodeURIComponent(keyword || "") + "&page=" + page;
-}
-
-function getUrlDetail(slug) {
-    if (!slug) return "";
-    var s = String(slug).trim();
-    if (s.indexOf("http://") === 0 || s.indexOf("https://") === 0) {
-        return s;
-    }
-    var hashIdx = s.indexOf("#");
-    if (hashIdx !== -1) {
-        s = s.substring(0, hashIdx);
-    }
-    return NGUONC_BASE_URL + "/api/film/" + encodeURIComponent(s);
-}
-
-function getUrlCategories() { return ""; }
-function getUrlCountries() { return ""; }
-function getUrlYears() { return ""; }
-
-// =============================================================================
-// HỖ TRỢ PARSE & EMBED STREAM (ES5)
-// =============================================================================
-
-function decodeHtmlEntities(str) {
-    if (!str) return "";
-    return String(str)
-        .replace(/&#039;/g, "'")
-        .replace(/&#x27;/gi, "'")
-        .replace(/&quot;/g, '"')
-        .replace(/&amp;/g, "&")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/\s+/g, " ")
-        .trim();
-}
-
-function stripHtmlTags(str) {
-    if (!str) return "";
-    return decodeHtmlEntities(String(str).replace(/<[^>]+>/g, " "));
-}
-
-function normalizeUrl(url) {
-    if (!url) return "";
-    var clean = decodeHtmlEntities(String(url)).replace(/\\\//g, "/").trim();
-    if (!clean) return "";
-    if (clean.indexOf("http://") === 0 || clean.indexOf("https://") === 0) {
-        return clean;
-    }
-    if (clean.indexOf("//") === 0) {
-        return "https:" + clean;
-    }
-    if (clean.charAt(0) === "/") {
-        return NGUONC_BASE_URL + clean;
-    }
-    return NGUONC_BASE_URL + "/" + clean;
-}
-
-function extractTagText(html, regex) {
-    if (!html) return "";
-    var m = regex.exec(html);
-    return m && m[1] ? decodeHtmlEntities(m[1]) : "";
-}
-
-function detectStreamMimeType(url) {
-    if (!url) return "";
-    var lower = String(url).toLowerCase();
-    if (lower.indexOf(".m3u8") !== -1 || lower.indexOf("application/x-mpegurl") !== -1) {
-        return "application/x-mpegURL";
-    }
-    if (lower.indexOf(".mp4") !== -1) {
-        return "video/mp4";
-    }
-    return "text/html";
-}
-
-function isMediaUrl(url) {
-    if (!url) return false;
-    var lower = String(url).toLowerCase();
-    return lower.indexOf(".m3u8") !== -1 || lower.indexOf(".mp4") !== -1;
-}
-
-function findMediaUrlInText(text) {
-    if (!text) return "";
-    var cleaned = String(text).replace(/\\\//g, "/");
-    var m = /(https?:\/\/[^\s"'<>\\]+(?:\.m3u8|\.mp4)[^\s"'<>\\]*)/i.exec(cleaned);
-    return m && m[1] ? normalizeUrl(m[1]) : "";
-}
-
-function findIframeSrcInText(text) {
-    if (!text) return "";
-    var m = /<iframe[^>]*\ssrc=["']([^"']+)["'][^>]*>/i.exec(text);
-    return m && m[1] ? normalizeUrl(m[1]) : "";
-}
-
-function isApiErrorPayload(obj) {
-    if (!obj || typeof obj !== "object") return false;
-    if (obj.status === "error" || obj.error) return true;
-    return false;
-}
-
-function getOriginFromUrl(url, fallback) {
-    if (!url) return fallback;
-    var m = /^(https?:\/\/[^\/]+)/i.exec(String(url).trim());
-    return (m && m[1]) ? m[1] : fallback;
-}
-
-function pickEmbedOrStreamFromObject(obj) {
-    if (!obj || typeof obj !== "object") return "";
-    var direct = obj.embed || obj.link_embed || obj.m3u8 || obj.link_m3u8 || obj.url || obj.file || obj.src || obj.source || "";
-    if (direct) return String(direct);
-
-    if (obj.data && typeof obj.data === "object") {
-        var nested = pickEmbedOrStreamFromObject(obj.data);
-        if (nested) return nested;
-    }
-    if (obj.sources && obj.sources.length) {
-        var first = obj.sources[0];
-        if (typeof first === "string") return first;
-        if (first && typeof first === "object") {
-            return first.embed || first.file || first.url || first.src || "";
-        }
-    }
-    return "";
-}
-
-function buildEmbedResultJson(url, options) {
-    var opts = options || {};
-    var normalized = normalizeUrl(url);
-    var isEmbed = opts.isEmbed !== undefined ? !!opts.isEmbed : true;
-    var mime = opts.mimeType || (isEmbed ? "text/html" : detectStreamMimeType(normalized));
-    var refOrigin = getOriginFromUrl(normalized, NGUONC_EMBED_ORIGIN);
-    var headers = opts.headers || {
-        "Referer": NGUONC_BASE_URL + "/",
-        "Origin": refOrigin
-    };
-
     return JSON.stringify({
-        url: normalized,
-        headers: headers,
-        subtitles: opts.subtitles || [],
-        isEmbed: isEmbed,
-        postBody: opts.postBody || "",
-        mimeType: mime
+        sort: [
+            { name: 'Mới cập nhật', value: 'updated' },
+            { name: 'Mới nhất', value: 'new' },
+            { name: 'Lượt xem', value: 'view' }
+        ]
     });
 }
 
-function normalizeExternalIds(filmObj) {
-    var src = filmObj || {};
-    var tmdb = (src.tmdb && typeof src.tmdb === "object") ? src.tmdb : null;
-    var imdb = (src.imdb && typeof src.imdb === "object") ? src.imdb : null;
-
-    var tmdbId = (tmdb && tmdb.id !== null && tmdb.id !== undefined) ? (parseInt(tmdb.id, 10) || null) : null;
-    var tmdbSeason = (tmdb && tmdb.season !== null && tmdb.season !== undefined) ? parseInt(tmdb.season, 10) : null;
-    if (tmdbSeason !== null && isNaN(tmdbSeason)) tmdbSeason = null;
-
-    return {
-        tmdb: tmdb ? {
-            id: tmdbId,
-            type: tmdb.type || null,
-            season: tmdbSeason,
-            url: tmdb.url || null
-        } : null,
-        imdb: imdb ? {
-            id: imdb.id ? String(imdb.id) : null,
-            url: imdb.url || null
-        } : null
-    };
-}
-
-function extractCategoriesText(categoryField) {
-    var names = [];
-    var key, grp, list, i;
-
-    if (!categoryField) return "";
-    if (typeof categoryField === "string") return decodeHtmlEntities(categoryField);
-
-    if (typeof categoryField === "object") {
-        for (key in categoryField) {
-            if (!categoryField.hasOwnProperty(key)) continue;
-            grp = categoryField[key] || {};
-            list = grp.list || grp.items || [];
-            for (i = 0; i < list.length; i++) {
-                if (list[i] && list[i].name) {
-                    names.push(decodeHtmlEntities(list[i].name));
-                }
-            }
-        }
-    }
-    return names.join(", ");
-}
-
 // =============================================================================
-// NHÓM 3: PARSER
+// URL GENERATION
 // =============================================================================
 
-function parseListResponse(html) {
+function getUrlList(slug, filtersJson) {
     try {
-        var raw = String(html || "").trim();
-        if (!raw) {
-            return JSON.stringify({ items: [], pagination: { currentPage: 1, totalPages: 1 } });
+        var filters = JSON.parse(filtersJson || "{}");
+        var page = filters.page || 1;
+        var sort = filters.sort || "updated"; // updated, view, year
+
+        // Handle "Phim Mới Cập Nhật" specially if no filter
+        if (slug === 'phim-moi-cap-nhat' && !filters.category && !filters.country && !filters.year) {
+            return "https://phim.nguonc.com/api/films/phim-moi-cap-nhat?page=" + page;
         }
 
-        if (raw.charAt(0) === "{") {
-            var apiList = safeParseJson(raw, null);
-            if (!apiList || isApiErrorPayload(apiList)) {
-                return JSON.stringify({
-                    items: [],
-                    pagination: { currentPage: 1, totalPages: 1 }
-                });
+        // Priority 1: Category Support //v1/api/the-loai/{slug}
+        if (filters.category) {
+            return "https://phim.nguonc.com/api/films/the-loai/" + filters.category + "?page=" + page + "&sort=" + sort;
+        }
+
+        // Priority 2: Country Support //v1/api/quoc-gia/{slug}
+        if (filters.country) {
+            return "https://phim.nguonc.com/api/films/quoc-gia/" + filters.country + "?page=" + page + "&sort=" + sort;
+        }
+
+        // Priority 3: Year Support //v1/api/nam-phat-hanh/{year}
+        if (filters.year) {
+            return "https://phim.nguonc.com/api/films/nam-phat-hanh/" + filters.year + "?page=" + page + "&sort=" + sort;
+        }
+
+        // --- Slug-based Logic (if no active filter) ---
+
+        // Handle Years (4 digits)
+        if (/^\d{4}$/.test(slug)) {
+            return "https://phim.nguonc.com/api/films/nam-phat-hanh/" + slug + "?page=" + page + "&sort=" + sort;
+        }
+
+        // Handle specific Lists (Danh sách)
+        var listSlugs = ['phim-le', 'phim-bo', 'phim-dang-chieu', 'tv-shows', 'subteam'];
+        // Note: 'hoat-hinh' is sometimes a list, sometimes a category. 
+        // On NguonC, 'hoat-hinh' is usually in 'the-loai' but let's check standard lists.
+        // NguonC commonly puts 'phim-hoat-hinh' in lists or 'hoat-hinh' in genres.
+
+        if (listSlugs.indexOf(slug) >= 0) {
+            // If slug is 'hoat-hinh', prefer 'the-loai' logic unless we know it's a list
+            if (slug !== 'hoat-hinh') {
+                return "https://phim.nguonc.com/api/films/danh-sach/" + slug + "?page=" + page + "&sort=" + sort;
             }
-
-            var container = (apiList.data && typeof apiList.data === "object") ? apiList.data : apiList;
-            var rawItems = container.items || apiList.items || [];
-            var items = [];
-            var i;
-
-            for (i = 0; i < rawItems.length; i++) {
-                var it = rawItems[i] || {};
-                var slug = it.slug || "";
-                if (!slug) continue;
-                var extIds = normalizeExternalIds(it);
-                items.push({
-                    id: slug,
-                    title: decodeHtmlEntities(it.name || it.title || slug),
-                    posterUrl: normalizeUrl(it.thumb_url || it.poster_url || it.posterUrl || ""),
-                    tmdb: extIds.tmdb,
-                    imdb: extIds.imdb
-                });
-            }
-
-            var pg = container.paginate || apiList.paginate || {};
-            var catObj = container.cat || apiList.cat || null;
-
-            return JSON.stringify({
-                items: items,
-                category: catObj ? decodeHtmlEntities(catObj.name || catObj.title || "") : "",
-                pagination: {
-                    currentPage: parseInt(pg.current_page, 10) || 1,
-                    totalPages: parseInt(pg.total_page, 10) || 1,
-                    totalItems: parseInt(pg.total_items, 10) || items.length,
-                    itemsPerPage: parseInt(pg.items_per_page, 10) || items.length
-                }
-            });
         }
 
-        var htmlItems = [];
-        var seen = {};
-        var regex = /href="(?:https?:\/\/phim\.nguonc\.com)?\/phim\/([^"\/?#]+)"/gi;
-        var match;
-        while ((match = regex.exec(raw)) !== null) {
-            var hSlug = match[1];
-            if (!hSlug || seen[hSlug]) continue;
-            seen[hSlug] = true;
-            htmlItems.push({ id: hSlug, title: hSlug, posterUrl: "" });
+        // Handle Countries (Fallback if slug matches country list)
+        var countrySlugs = [
+            'au-my', 'anh', 'trung-quoc', 'indonesia', 'viet-nam', 'phap', 'hong-kong',
+            'han-quoc', 'nhat-ban', 'thai-lan', 'dai-loan', 'nga', 'ha-lan',
+            'philippines', 'an-do', 'quoc-gia-khac'
+        ];
+        if (countrySlugs.indexOf(slug) >= 0) {
+            return "https://phim.nguonc.com/api/films/quoc-gia/" + slug + "?page=" + page + "&sort=" + sort;
         }
+
+        // Default to Genres (Thể loại)
+        return "https://phim.nguonc.com/api/films/the-loai/" + slug + "?page=" + page + "&sort=" + sort;
+
+    } catch (e) {
+        return "https://phim.nguonc.com/api/films/phim-moi-cap-nhat?page=1";
+    }
+}
+
+function getUrlSearch(keyword, filtersJson) {
+    var filters = JSON.parse(filtersJson || "{}");
+    return "https://phim.nguonc.com/api/films/search?keyword=" + encodeURIComponent(keyword);
+}
+
+function getUrlDetail(slug) {
+    if (slug.indexOf("http") === 0) return slug;
+    return "https://phim.nguonc.com/api/film/" + slug;
+}
+
+// Just returning the home page to trigger the parser, which will return hardcoded data
+function getUrlCategories() { return "https://phim.nguonc.com"; }
+function getUrlCountries() { return "https://phim.nguonc.com"; }
+function getUrlYears() { return "https://phim.nguonc.com"; }
+
+// =============================================================================
+// PARSERS
+// =============================================================================
+
+function parseListResponse(apiResponseJson) {
+    try {
+        var response = JSON.parse(apiResponseJson);
+        // Handle NguonC structure: sometimes data is array directly (search), sometimes an object (list)
+        var data = response.data || {};
+        var items = [];
+
+        if (Array.isArray(data)) {
+            items = data;
+        } else if (Array.isArray(response.items)) {
+            items = response.items;
+        } else if (data.items && Array.isArray(data.items)) {
+            items = data.items;
+        }
+
+        // Handle NguonC 'paginate' structure
+        // User provided: "paginate": { "current_page": 1, ... }
+        var paginate = response.paginate || response.pagination || (data.params && data.params.pagination) || {};
+
+        var movies = items.map(function (item) {
+            return {
+                id: item.slug,
+                title: item.name,
+                posterUrl: getImageUrl(item.thumb_url),
+                backdropUrl: getImageUrl(item.poster_url),
+                year: item.year || 0,
+                quality: item.quality || "",
+                // Handle different field names for current episode
+                episode_current: item.current_episode || item.episode_current || "",
+                // Handle different field names for language
+                lang: item.language || item.lang || ""
+            };
+        });
+
+        // Determine pagination values
+        var currentPage = paginate.current_page || paginate.currentPage || 1;
+        var totalItems = paginate.total_items || paginate.totalItems || 0;
+        var itemsPerPage = paginate.items_per_page || paginate.itemsPerPage || paginate.totalItemsPerPage || 24;
+
+        // Calculate total pages if not provided directly
+        var totalPages = paginate.total_page || paginate.totalPages || 0;
+        if (totalPages === 0 && itemsPerPage > 0) {
+            totalPages = Math.ceil(totalItems / itemsPerPage);
+        }
+        if (totalPages === 0) totalPages = 1;
 
         return JSON.stringify({
-            items: htmlItems,
-            pagination: { currentPage: 1, totalPages: 1 }
+            items: movies,
+            pagination: {
+                currentPage: currentPage,
+                totalPages: totalPages,
+                totalItems: totalItems,
+                itemsPerPage: itemsPerPage
+            }
         });
-    } catch (e) {
+    } catch (error) {
         return JSON.stringify({ items: [], pagination: { currentPage: 1, totalPages: 1 } });
     }
 }
 
-function parseSearchResponse(html) {
-    return parseListResponse(html);
+function parseSearchResponse(apiResponseJson) {
+    return parseListResponse(apiResponseJson);
 }
 
-function parseMovieDetail(html) {
+function parseMovieDetail(apiResponseJson) {
     try {
-        var src = String(html || "").trim();
-        if (!src) {
-            return JSON.stringify({
-                id: "", title: "", posterUrl: "", backdropUrl: "", description: "", servers: []
+        var response = JSON.parse(apiResponseJson);
+        // Normalize movie object (supports standard and potential variants)
+        var movie = response.movie || response.data?.item || response.data || {};
+
+        // Normalize episodes
+        var rawEpisodes = movie.episodes || response.episodes || response.data?.item?.episodes || [];
+
+        var servers = [];
+        if (Array.isArray(rawEpisodes)) {
+            rawEpisodes.forEach(function (server) {
+                var episodes = [];
+                var serverItems = server.items || server.server_data || [];
+
+                if (Array.isArray(serverItems)) {
+                    serverItems.forEach(function (ep) {
+                        var embed = ep.embed || ep.link_embed || "";
+                        var m3u8 = ep.m3u8 || ep.link_m3u8 || "";
+
+                        // Use Embed URL as ID to allow scraping Referer/M3u8 details
+                        // If no embed, use m3u8 directly.
+                        var link = embed || m3u8;
+
+                        if (link) {
+                            episodes.push({
+                                id: link,
+                                name: ep.name || ep.episode_name || "",
+                                slug: ep.slug || ep.episode_slug || ""
+                            });
+                        }
+                    });
+                }
+
+                if (episodes.length > 0) {
+                    servers.push({
+                        name: server.server_name || server.name || "Server",
+                        episodes: episodes
+                    });
+                }
             });
         }
 
-        if (src.charAt(0) === "{") {
-            var apiData = safeParseJson(src, null);
-            if (!apiData || isApiErrorPayload(apiData)) {
-                return JSON.stringify({
-                    id: "", title: "", posterUrl: "", backdropUrl: "", description: "", servers: []
-                });
-            }
+        // Helper to extract category/country/year
+        // Handles both { "1": { group: ..., list: [...] } } AND typical arrays
+        var extractGroup = function (categoryObj, groupName) {
+            if (!categoryObj) return "";
 
-            var filmObj = (apiData.movie && typeof apiData.movie === "object") ? apiData.movie : apiData;
-            if (filmObj && (filmObj.name || filmObj.title)) {
-                var apiSlug = filmObj.slug || "";
-                var apiServers = [];
-                var serverList = filmObj.episodes || apiData.episodes || [];
-                var extIds = normalizeExternalIds(filmObj);
-                var i, j;
-
-                for (i = 0; i < serverList.length; i++) {
-                    var srv = serverList[i] || {};
-                    var rawEps = srv.items || srv.server_data || srv.episodes || [];
-                    var mappedEps = [];
-
-                    for (j = 0; j < rawEps.length; j++) {
-                        var ep = rawEps[j] || {};
-                        var epEmbed = normalizeUrl(ep.embed || ep.link_embed || ep.url || "");
-                        var epStream = normalizeUrl(ep.m3u8 || ep.link_m3u8 || "");
-                        var epLink = epEmbed || epStream;
-                        var epNameRaw = ep.name !== undefined && ep.name !== null ? String(ep.name).trim() : "";
-                        var epLabel = epNameRaw
-                            ? (epNameRaw.toLowerCase().indexOf("tập") === 0 ? epNameRaw : ("Tập " + epNameRaw))
-                            : ("Tập " + (j + 1));
-
-                        mappedEps.push({
-                            id: epLink || (apiSlug + "#s" + i + "-e" + j),
-                            name: decodeHtmlEntities(epLabel),
-                            slug: ep.slug || ("tap-" + (j + 1)),
-                            embedUrl: epEmbed,
-                            streamUrl: epStream,
-                            playerType: "embed"
-                        });
-                    }
-
-                    if (mappedEps.length > 0) {
-                        apiServers.push({
-                            name: decodeHtmlEntities(srv.server_name || srv.name || ("Server " + (i + 1))),
-                            episodes: mappedEps
-                        });
-                    }
+            // If it's an object with keys "1", "2"...
+            for (var key in categoryObj) {
+                var group = categoryObj[key];
+                if (group && group.group && group.group.name === groupName && group.list && group.list.length > 0) {
+                    return group.list.map(function (item) { return item.name; }).join(", ");
                 }
-
-                var poster = normalizeUrl(filmObj.thumb_url || filmObj.poster_url || filmObj.posterUrl || "");
-                var backdrop = normalizeUrl(filmObj.poster_url || filmObj.thumb_url || poster);
-                var statusText = filmObj.current_episode || filmObj.episode_current || filmObj.status || "";
-
-                return JSON.stringify({
-                    id: apiSlug || filmObj.name || filmObj.title,
-                    title: decodeHtmlEntities(filmObj.name || filmObj.title),
-                    posterUrl: poster,
-                    backdropUrl: backdrop,
-                    description: stripHtmlTags(filmObj.description || ""),
-                    servers: apiServers,
-                    quality: decodeHtmlEntities(filmObj.quality || ""),
-                    year: parseInt(filmObj.year, 10) || 0,
-                    rating: 0,
-                    status: decodeHtmlEntities(statusText),
-                    duration: decodeHtmlEntities(filmObj.time || filmObj.duration || ""),
-                    casts: decodeHtmlEntities(filmObj.casts || ""),
-                    director: decodeHtmlEntities(filmObj.director || ""),
-                    category: extractCategoriesText(filmObj.category),
-                    playerType: "embed",
-                    tmdb: extIds.tmdb,
-                    imdb: extIds.imdb
-                });
             }
-        }
+            return "";
+        };
 
-        var title = extractTagText(src, /<h1[^>]*id="nc-film-title"[^>]*>([\s\S]*?)<\/h1>/i)
-            || extractTagText(src, /<title>([\s\S]*?)<\/title>/i);
-        var slug = extractTagText(src, /data-film-slug="([^"]+)"/i);
-        var posterUrl = normalizeUrl(
-            extractTagText(src, /<meta\s+property="og:image"\s+content="([^"]+)"/i)
-        );
-        var description = stripHtmlTags(
-            extractTagText(src, /<meta\s+name="description"\s+content="([^"]+)"/i)
-        );
+        var extractedYear = extractGroup(movie.category, "Năm");
 
         return JSON.stringify({
-            id: slug || title,
-            title: title,
-            posterUrl: posterUrl,
-            backdropUrl: posterUrl,
-            description: description,
-            playerType: "embed",
-            servers: []
+            id: movie.slug || "",
+            title: movie.name || "",
+            posterUrl: getImageUrl(movie.thumb_url),
+            backdropUrl: getImageUrl(movie.poster_url),
+            description: (movie.description || movie.content || "").replace(/<[^>]*>/g, ""),
+            year: parseInt(movie.year || extractedYear) || 0,
+            rating: parseFloat(movie.view) || 0,
+            quality: movie.quality || "",
+            servers: servers,
+            episode_current: movie.current_episode || movie.episode_current || "",
+            lang: movie.language || movie.lang || "",
+            casts: movie.casts || movie.actor || "", // Fallback to 'actor' if casts is missing
+            director: movie.director || "",
+            category: extractGroup(movie.category, "Thể loại"),
+            country: extractGroup(movie.category, "Quốc gia"),
+            view: parseInt(movie.view) || 0,
+            status: movie.status || ""
         });
-    } catch (e) {
-        return JSON.stringify({
-            id: "", title: "", posterUrl: "", backdropUrl: "", description: "", playerType: "embed", servers: []
-        });
+    } catch (error) {
+        return "{}";
     }
 }
+
 
 function parseDetailResponse(html) {
     try {
-        var raw = String(html || "").trim();
-        if (!raw) {
-            return buildEmbedResultJson("", { isEmbed: true });
+        // Find m3u8 link in the Embed HTML (JWPlayer/Source)
+        // Regex for file: "..." or source: "..." containing .m3u8
+        var m3u8Regex = /file:\s*["']([^"']+\.m3u8[^"']*)["']|source:\s*["']([^"']+\.m3u8[^"']*)["']|src:\s*["']([^"']+\.m3u8[^"']*)["']|["']([^"']+\.m3u8[^"']*)["']/;
+        var match = html.match(m3u8Regex);
+
+        var m3u8 = "";
+        if (match) {
+            m3u8 = match[1] || match[2] || match[3] || match[4];
         }
 
-        if (raw.indexOf("http://") === 0 || raw.indexOf("https://") === 0) {
-            var directUrl = raw.split(/\s+/)[0];
-            var isDirectMedia = isMediaUrl(directUrl);
-            return buildEmbedResultJson(directUrl, {
-                isEmbed: !isDirectMedia,
-                mimeType: detectStreamMimeType(directUrl)
-            });
-        }
-
-        if (raw.charAt(0) === "{") {
-            var jsonObj = safeParseJson(raw, null);
-            if (!jsonObj || isApiErrorPayload(jsonObj)) {
-                return buildEmbedResultJson("", { isEmbed: true });
-            }
-
-            var candidateUrl = pickEmbedOrStreamFromObject(jsonObj);
-            if (!candidateUrl && jsonObj.movie && jsonObj.movie.episodes && jsonObj.movie.episodes.length > 0) {
-                var firstSrv = jsonObj.movie.episodes[0] || {};
-                var firstItems = firstSrv.items || firstSrv.server_data || [];
-                if (firstItems.length > 0) {
-                    candidateUrl = pickEmbedOrStreamFromObject(firstItems[0]);
-                }
-            }
-
-            if (candidateUrl) {
-                var normalizedJsonUrl = normalizeUrl(candidateUrl);
-                var directMedia = isMediaUrl(normalizedJsonUrl);
-                return buildEmbedResultJson(normalizedJsonUrl, {
-                    isEmbed: jsonObj.isEmbed !== undefined ? !!jsonObj.isEmbed : !directMedia,
-                    postBody: jsonObj.postBody || "",
-                    mimeType: jsonObj.mimeType || detectStreamMimeType(normalizedJsonUrl),
-                    headers: jsonObj.headers,
-                    subtitles: jsonObj.subtitles || []
-                });
-            }
-        }
-
-        var iframeUrl = findIframeSrcInText(raw);
-        if (iframeUrl) {
-            return buildEmbedResultJson(iframeUrl, {
-                isEmbed: true,
-                headers: { "Referer": NGUONC_BASE_URL + "/" }
-            });
-        }
-
-        var streamUrl = findMediaUrlInText(raw);
-        if (streamUrl) {
-            return buildEmbedResultJson(streamUrl, {
-                isEmbed: false,
-                mimeType: detectStreamMimeType(streamUrl)
-            });
-        }
-
-        return buildEmbedResultJson("", { isEmbed: true });
-    } catch (e) {
-        return buildEmbedResultJson("", { isEmbed: true });
-    }
-}
-
-function parseEmbedResponse(html, sourceUrl) {
-    try {
-        var text = String(html || "");
-        var ref = sourceUrl || (NGUONC_BASE_URL + "/");
-        if (!text) {
-            return buildEmbedResultJson(ref, { isEmbed: true });
-        }
-
-        var nextIframe = findIframeSrcInText(text);
-        if (nextIframe) {
-            return buildEmbedResultJson(nextIframe, {
-                isEmbed: true,
-                headers: { "Referer": ref }
-            });
-        }
-
-        var streamUrl = findMediaUrlInText(text);
-        if (streamUrl) {
-            return buildEmbedResultJson(streamUrl, {
-                isEmbed: false,
-                mimeType: detectStreamMimeType(streamUrl),
+        if (m3u8) {
+            return JSON.stringify({
+                url: m3u8,
                 headers: {
-                    "Referer": ref,
-                    "Origin": getOriginFromUrl(ref, NGUONC_EMBED_ORIGIN)
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                    "Referer": "https://embed.streamc.xyz/"
                 }
             });
         }
 
-        return buildEmbedResultJson(ref, { isEmbed: true });
-    } catch (e) {
-        return buildEmbedResultJson(sourceUrl || "", { isEmbed: true });
-    }
+        // Fallback: Return empty (or original URL will be used by app if this returns empty/invalid?)
+        // If we return {}, the App might crash or handle it.
+        // Better to return the input URL if we can't find m3u8, but we don't have input URL here easily unless we parse it from html? No.
+        return "{}";
+    } catch (error) { return "{}"; }
 }
 
-function parseCategoriesResponse(html) { return "[]"; }
-function parseCountriesResponse(html) { return "[]"; }
-function parseYearsResponse(html) { return "[]"; }
+// Hardcoded Categories (Genres)
+function parseCategoriesResponse(apiResponseJson) {
+    var genres = [
+        { name: "Hành Động", slug: "hanh-dong" },
+        { name: "Phiêu Lưu", slug: "phieu-luu" },
+        { name: "Hoạt Hình", slug: "hoat-hinh" },
+        { name: "Hài", slug: "phim-hai" },
+        { name: "Hình Sự", slug: "hinh-su" },
+        { name: "Tài Liệu", slug: "tai-lieu" },
+        { name: "Chính Kịch", slug: "chinh-kich" },
+        { name: "Gia Đình", slug: "gia-dinh" },
+        { name: "Giả Tưởng", slug: "gia-tuong" },
+        { name: "Lịch Sử", slug: "lich-su" },
+        { name: "Kinh Dị", slug: "kinh-di" },
+        { name: "Nhạc", slug: "phim-nhac" },
+        { name: "Bí Ẩn", slug: "bi-an" },
+        { name: "Lãng Mạn", slug: "lang-man" },
+        { name: "Khoa Học Viễn Tưởng", slug: "khoa-hoc-vien-tuong" },
+        { name: "Gây Cấn", slug: "gay-can" },
+        { name: "Chiến Tranh", slug: "chien-tranh" },
+        { name: "Tâm Lý", slug: "tam-ly" },
+        { name: "Tình Cảm", slug: "tinh-cam" },
+        { name: "Cổ Trang", slug: "co-trang" },
+        { name: "Miền Tây", slug: "mien-tay" },
+        { name: "Phim 18+", slug: "phim-18" }
+    ];
+    return JSON.stringify(genres);
+}
+
+// Hardcoded Countries
+function parseCountriesResponse(apiResponseJson) {
+    var countries = [
+        { name: "Âu Mỹ", value: "au-my" },
+        { name: "Anh", value: "anh" },
+        { name: "Trung Quốc", value: "trung-quoc" },
+        { name: "Indonesia", value: "indonesia" },
+        { name: "Việt Nam", value: "viet-nam" },
+        { name: "Pháp", value: "phap" },
+        { name: "Hồng Kông", value: "hong-kong" },
+        { name: "Hàn Quốc", value: "han-quoc" },
+        { name: "Nhật Bản", value: "nhat-ban" },
+        { name: "Thái Lan", value: "thai-lan" },
+        { name: "Đài Loan", value: "dai-loan" },
+        { name: "Nga", value: "nga" },
+        { name: "Hà Lan", value: "ha-lan" },
+        { name: "Philippines", value: "philippines" },
+        { name: "Ấn Độ", value: "an-do" },
+        { name: "Quốc gia khác", value: "quoc-gia-khac" }
+    ];
+    return JSON.stringify(countries);
+}
+
+// Hardcoded Years
+function parseYearsResponse(apiResponseJson) {
+    var years = [];
+    for (var i = 2026; i >= 2004; i--) {
+        years.push({ name: i.toString(), value: i.toString() });
+    }
+    return JSON.stringify(years);
+}
+
+function getImageUrl(path) {
+    if (!path) return "";
+    if (path.indexOf("http") === 0) return path;
+    // Base image URL for NguonC
+    return "https://img.phimapi.com/" + path;
+}
