@@ -20,7 +20,7 @@ function getManifest() {
         "name": "SupJav",
         "version": "1.0.0",
         "baseUrl": SITE,
-        "iconUrl": "",
+        "iconUrl": "https://supjav.blog/images/favicon21.ico",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
