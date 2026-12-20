@@ -87,8 +87,8 @@
         "iconUrl": "https://missav.media/favicon.ico"
     },
     {
-        "id": "avdb_api",
-        "name": "AVDB API",
+        "id": "avdbapi",
+        "name": "AVDB JAV",
         "version": "1.0.4",
         "baseUrl": "https://avdbapi.com",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/javhdporn.js",
