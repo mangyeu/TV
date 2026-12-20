@@ -1,5 +1,5 @@
 // =============================================================================
-// VAAPP Plugin: AVDB API (Complete)
+// VAAPP Plugin: AVDB API (Complete - playerType: "embed")
 // =============================================================================
 
 var AVDB_BASE_URL = "https://avdbapi.com";
@@ -13,19 +13,20 @@ function getManifest() {
     return JSON.stringify({
         "id": "avdb_api",
         "name": "AVDB API",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "baseUrl": AVDB_BASE_URL,
         "iconUrl": "",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
         "layoutType": "VERTICAL",
-        "playerType": "auto"
+        "playerType": "embed"
     });
 }
 
 function getHomeSections() {
     return JSON.stringify([
+        { slug: "all", title: "Tất Cả Trang", type: "Grid", path: "" },
         { slug: "detail", title: "Mới Cập Nhật", type: "Horizontal", path: "" }
     ]);
 }
@@ -61,9 +62,10 @@ function buildApiUrl(params) {
 
 function getUrlList(slug, filtersJson) {
     var filters = safeJsonParse(filtersJson, {});
-    var page = parseInt(filters.page, 10) || 1;
-    var params = { pg: page };
+    var page = parseInt(filters.page, 10);
+    if (!page || page < 1) page = 1;
 
+    var params = { pg: page };
     if (filters.category && filters.category !== "all") {
         params.t = filters.category;
     } else if (slug && slug !== "detail" && slug !== "all") {
@@ -75,7 +77,9 @@ function getUrlList(slug, filtersJson) {
 
 function getUrlSearch(keyword, filtersJson) {
     var filters = safeJsonParse(filtersJson, {});
-    var page = parseInt(filters.page, 10) || 1;
+    var page = parseInt(filters.page, 10);
+    if (!page || page < 1) page = 1;
+
     return buildApiUrl({
         wd: keyword || "",
         pg: page
@@ -110,6 +114,10 @@ function safeJsonParse(raw, fallback) {
     }
 }
 
+function cleanUrl(u) {
+    return String(u || "").replace(/\\\//g, "/").trim();
+}
+
 function stripHtml(text) {
     return String(text || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -138,28 +146,24 @@ function extractServers(raw) {
 
     // 1. Cấu trúc AVDB: episodes: { server_name, server_data: { Full: { slug, link_embed } } }
     if (raw.episodes && raw.episodes.server_data && typeof raw.episodes.server_data === "object") {
-        var serverName = raw.episodes.server_name || "VIP #1";
+        var serverName = String(raw.episodes.server_name || "VIP #1").trim();
         var serverData = raw.episodes.server_data;
         var episodes = [];
 
         Object.keys(serverData).forEach(function (key, idx) {
             var ep = serverData[key] || {};
-            var url = ep.link_embed || ep.url || ep.link_m3u8 || "";
-            if (!url) return;
-            var epName = ep.name || key || "Full";
+            var embedUrl = cleanUrl(ep.link_embed || ep.url || ep.link_m3u8 || "");
+            if (!embedUrl) return;
+            var epName = String(ep.name || key || "Full").trim();
             episodes.push({
-                id: encodeURIComponent(JSON.stringify({
-                    url: String(url),
-                    name: String(epName),
-                    server: String(serverName)
-                })),
-                name: String(epName),
+                id: embedUrl,
+                name: epName,
                 slug: String(ep.slug || key || ("ep-" + (idx + 1)))
             });
         });
 
         if (episodes.length > 0) {
-            servers.push({ name: String(serverName), episodes: episodes });
+            servers.push({ name: serverName, episodes: episodes });
         }
     }
 
@@ -167,12 +171,12 @@ function extractServers(raw) {
     if (servers.length === 0 && Array.isArray(raw.episode_list)) {
         var epList = [];
         raw.episode_list.forEach(function (ep, idx) {
-            var url = (ep && (ep.link_embed || ep.url || ep.link_m3u8)) || "";
-            if (!url) return;
-            var epName = (ep && ep.name) || ("Tập " + (idx + 1));
+            var embedUrl = cleanUrl((ep && (ep.link_embed || ep.url || ep.link_m3u8)) || "");
+            if (!embedUrl) return;
+            var epName = String((ep && ep.name) || ("Tập " + (idx + 1))).trim();
             epList.push({
-                id: encodeURIComponent(JSON.stringify({ url: String(url), name: String(epName) })),
-                name: String(epName),
+                id: embedUrl,
+                name: epName,
                 slug: String((ep && ep.slug) || ("ep-" + (idx + 1)))
             });
         });
@@ -191,12 +195,12 @@ function extractServers(raw) {
             groups[i].split("#").forEach(function (part, idx) {
                 if (!part) return;
                 var segs = part.split("$");
-                var epName = segs.length > 1 ? segs[0] : "Full";
-                var url = segs.length > 1 ? segs[1] : segs[0];
-                if (!url) return;
+                var epName = (segs.length > 1 ? segs[0] : "Full").trim();
+                var embedUrl = cleanUrl(segs.length > 1 ? segs[1] : segs[0]);
+                if (!embedUrl) return;
                 eps.push({
-                    id: encodeURIComponent(JSON.stringify({ url: String(url), name: String(epName) })),
-                    name: String(epName),
+                    id: embedUrl,
+                    name: epName,
                     slug: "ep-" + (idx + 1)
                 });
             });
@@ -208,14 +212,17 @@ function extractServers(raw) {
 
     // 4. Fallback: link_embed đơn lẻ
     if (servers.length === 0 && raw.link_embed) {
-        servers.push({
-            name: "Server Embed",
-            episodes: [{
-                id: encodeURIComponent(JSON.stringify({ url: String(raw.link_embed), name: "Full" })),
-                name: "Full",
-                slug: "full"
-            }]
-        });
+        var singleUrl = cleanUrl(raw.link_embed);
+        if (singleUrl) {
+            servers.push({
+                name: "Server Embed",
+                episodes: [{
+                    id: singleUrl,
+                    name: "Full",
+                    slug: "full"
+                }]
+            });
+        }
     }
 
     return servers;
@@ -226,8 +233,8 @@ function normalizeMovie(raw) {
     var id = raw.id || raw.vod_id || raw.slug || "";
     var slug = raw.slug || raw.vod_slug || id;
     var title = raw.name || raw.vod_name || raw.origin_name || slug;
-    var posterUrl = raw.poster_url || raw.vod_pic || raw.thumb_url || "";
-    var backdropUrl = raw.thumb_url || raw.poster_url || "";
+    var posterUrl = cleanUrl(raw.poster_url || raw.vod_pic || raw.thumb_url || "");
+    var backdropUrl = cleanUrl(raw.thumb_url || raw.poster_url || "");
 
     var categories = joinField(raw.category);
     if (!categories && raw.type_name) {
@@ -240,8 +247,8 @@ function normalizeMovie(raw) {
         title: String(title).trim(),
         originalTitle: String(raw.origin_name || raw.original_name || "").trim(),
         movieCode: String(raw.movie_code || "").trim(),
-        posterUrl: String(posterUrl).trim(),
-        backdropUrl: String(backdropUrl).trim(),
+        posterUrl: posterUrl,
+        backdropUrl: backdropUrl,
         description: stripHtml(raw.description || raw.vod_content || ""),
         servers: extractServers(raw),
         quality: String(raw.quality || raw.vod_remarks || "HD").trim(),
@@ -261,7 +268,13 @@ function parseListResponse(html) {
     if (!payload) {
         return JSON.stringify({
             items: [],
-            pagination: { currentPage: 1, totalPages: 1 }
+            pages: [],
+            pagination: {
+                currentPage: 1,
+                totalPages: 1,
+                hasNextPage: false,
+                allPages: [1]
+            }
         });
     }
 
@@ -280,14 +293,23 @@ function parseListResponse(html) {
 
     var currentPage = parseInt(payload.page, 10) || 1;
     var totalPages = parseInt(payload.pagecount || payload.last_page, 10) || 1;
+    if (totalPages < 1) totalPages = 1;
+
+    var allPages = [];
+    for (var p = 1; p <= totalPages; p++) {
+        allPages.push(p);
+    }
 
     return JSON.stringify({
         items: items,
+        pages: allPages,
         pagination: {
             currentPage: currentPage,
             totalPages: totalPages,
             perPage: parseInt(payload.limit, 10) || items.length,
-            totalItems: parseInt(payload.total, 10) || items.length
+            totalItems: parseInt(payload.total, 10) || items.length,
+            hasNextPage: currentPage < totalPages,
+            allPages: allPages
         }
     });
 }
@@ -325,30 +347,36 @@ function parseMovieDetail(html) {
 }
 
 function parseDetailResponse(html) {
-    var raw = String(html || "").trim();
+    var raw = cleanUrl(html);
     if (!raw) {
-        return JSON.stringify({ url: "", headers: {}, subtitles: [] });
+        return JSON.stringify({ url: "", headers: {}, subtitles: [], isEmbed: true });
     }
 
     var url = "";
-    var decoded = safeJsonParse(raw, null);
-    if (decoded && decoded.url) {
-        url = String(decoded.url).trim();
-    } else if (/^https?:\/\//i.test(raw)) {
-        url = raw;
-    } else {
-        var streamMatch = raw.match(/https?:\/\/[^\s"'<>]+\.(?:m3u8|mp4)[^\s"'<>]*/i);
-        if (streamMatch) {
-            url = streamMatch[0];
+    var decoded = raw;
+    try {
+        if (raw.indexOf("%7B") === 0 || raw.indexOf("%22") !== -1) {
+            decoded = decodeURIComponent(raw);
         }
+    } catch (e) {}
+
+    var obj = safeJsonParse(decoded, null);
+    if (obj && typeof obj === "object") {
+        url = cleanUrl(obj.url || obj.link_embed || obj.link_m3u8 || "");
+    }
+
+    if (!url && /^https?:\/\//i.test(decoded)) {
+        url = decoded;
     }
 
     if (!url) {
-        return JSON.stringify({ url: "", headers: {}, subtitles: [] });
+        var match = decoded.match(/https?:\/\/[^\s"'<>]+/i);
+        if (match) url = cleanUrl(match[0]);
     }
 
-    var isM3u8 = /\.m3u8(?:\?|$)/i.test(url);
-    var isMp4 = /\.mp4(?:\?|$)/i.test(url);
+    if (!url) {
+        return JSON.stringify({ url: "", headers: {}, subtitles: [], isEmbed: true });
+    }
 
     return JSON.stringify({
         url: url,
@@ -356,27 +384,26 @@ function parseDetailResponse(html) {
             "Referer": AVDB_BASE_URL + "/"
         },
         subtitles: [],
-        isEmbed: !(isM3u8 || isMp4),
-        mimeType: isM3u8 ? "application/x-mpegURL" : (isMp4 ? "video/mp4" : "")
+        isEmbed: true
     });
 }
 
 function parseEmbedResponse(html, sourceUrl) {
     var raw = String(html || "");
-    var m3u8Match = raw.match(/https?:\/\/[^\s"'<>]+\.m3u8[^\s"'<>]*/i);
+    var m3u8Match = raw.match(/https?:\/\/[^\s"'<>]+\.m3u8(?:\?[^\s"'<>]*)?/i);
     if (m3u8Match) {
         return JSON.stringify({
-            url: m3u8Match[0],
+            url: cleanUrl(m3u8Match[0]),
             isEmbed: false,
             mimeType: "application/x-mpegURL",
             headers: { "Referer": sourceUrl || (AVDB_BASE_URL + "/") }
         });
     }
 
-    var mp4Match = raw.match(/https?:\/\/[^\s"'<>]+\.mp4[^\s"'<>]*/i);
+    var mp4Match = raw.match(/https?:\/\/[^\s"'<>]+\.mp4(?:\?[^\s"'<>]*)?/i);
     if (mp4Match) {
         return JSON.stringify({
-            url: mp4Match[0],
+            url: cleanUrl(mp4Match[0]),
             isEmbed: false,
             mimeType: "video/mp4",
             headers: { "Referer": sourceUrl || (AVDB_BASE_URL + "/") }
