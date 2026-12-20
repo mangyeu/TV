@@ -1,11 +1,13 @@
-var SITE = "https://supjav.blog";
 var PLAY_HOST = "https://upload18.to";
 var UA =
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 var PLAY_HEADERS = {
     "User-Agent": UA,
-    "Referer": PLAY_HOST + "/"
+    "Referer": PLAY_HOST + "/",
+    "Origin": PLAY_HOST,
+    "Accept": "application/vnd.apple.mpegurl,application/x-mpegurl,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9"
 };
 
 // =============================================================================
@@ -16,14 +18,14 @@ function getManifest() {
     return JSON.stringify({
         "id": "supjav",
         "name": "SupJav",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "baseUrl": SITE,
         "iconUrl": "https://supjav.blog/images/favicon21.ico",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
         "layoutType": "HORIZONTAL",
-        "playerType": "exoplayer"
+        "playerType": "embed"
     });
 }
 
