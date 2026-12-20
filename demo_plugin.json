@@ -89,7 +89,7 @@
     {
         "id": "avdb_api",
         "name": "AVDB API",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "baseUrl": "https://avdbapi.com",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/javhdporn.js",
         "iconUrl": "https://avdbapi.com/template/api/lemetu/v2/favicon-32.b434cfc1bf.png",
