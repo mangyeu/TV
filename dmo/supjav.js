@@ -1,5 +1,3 @@
-// =============================================================================
-
 var SITE = "https://supjav.blog";
 var PLAY_HOST = "https://upload18.org";
 var UA =
@@ -18,7 +16,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "supjav",
         "name": "SupJav",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "baseUrl": SITE,
         "iconUrl": "https://supjav.blog/images/favicon21.ico",
         "isEnabled": true,
