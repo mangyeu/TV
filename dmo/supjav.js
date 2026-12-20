@@ -1,5 +1,5 @@
 var SITE = "https://supjav.blog";
-var PLAY_HOST = "https://upload18.org";
+var PLAY_HOST = "https://upload18.to";
 var UA =
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
