@@ -16,7 +16,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "supjav",
         "name": "SupJav",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "baseUrl": SITE,
         "iconUrl": "https://supjav.blog/images/favicon21.ico",
         "isEnabled": true,
@@ -29,12 +29,12 @@ function getManifest() {
 
 function getHomeSections() {
     return JSON.stringify([
-        { slug: "latest", title: "Mới nhất", type: "Horizontal", path: "/" },
-        { slug: "uncensored", title: "Uncensored", type: "Horizontal", path: "/uncensored" },
-        { slug: "uncensored-leaked", title: "Uncensored Leaked", type: "Horizontal", path: "/uncensored-leaked" },
-        { slug: "censored", title: "Censored", type: "Horizontal", path: "/censored" },
-        { slug: "chinese", title: "Chinese Sub", type: "Horizontal", path: "/chinese" },
-        { slug: "amateur", title: "Amateur", type: "Horizontal", path: "/amateur" }
+        { slug: "latest", title: "Mới nhất", type: "Horizontal" },
+        { slug: "uncensored", title: "Uncensored", type: "Horizontal" },
+        { slug: "uncensored-leaked", title: "Uncensored Leaked", type: "Horizontal" },
+        { slug: "censored", title: "Censored", type: "Horizontal" },
+        { slug: "chinese", title: "Chinese Sub", type: "Horizontal" },
+        { slug: "amateur", title: "Amateur", type: "Horizontal" }
     ]);
 }
 
@@ -250,10 +250,6 @@ function parsePlayerConfig(html) {
 // NHÓM 3: PARSER (App fetch URL xong → ném HTML/JSON thô vào đây → bạn parse)
 // =============================================================================
 
-/**
- * Parse danh sách phim từ HTML trang danh sách.
- * App mong đợi: { items: [{id, title, posterUrl, ...}], pagination: {...} }
- */
 function parseListResponse(html) {
     try {
         var h = listingHtml(html);
@@ -309,11 +305,6 @@ function parseSearchResponse(html) {
     return parseListResponse(html);
 }
 
-/**
- * Parse chi tiết phim: title, description, servers + episodes.
- * Do SupJav nhúng iframe upload18.org, ta truyền URL embed vào episode.id
- * để App gọi getUrlDetail(id) -> parseDetailResponse(html).
- */
 function parseMovieDetail(html) {
     try {
         var h = String(html || "");
@@ -386,14 +377,10 @@ function parseMovieDetail(html) {
     }
 }
 
-/**
- * Parse link video cuối cùng từ trang embed (upload18.org) hoặc trang chi tiết SupJav.
- */
 function parseDetailResponse(html) {
     try {
         var h = String(html || "");
 
-        // Trường hợp 1: html đã là trang embed upload18.org (có window.PLAYER_CONFIG)
         var cfg = parsePlayerConfig(h);
         if (cfg) {
             var streamUrl = cfg.m3u8 ? String(cfg.m3u8) : (cfg.alternate720 ? String(cfg.alternate720) : "");
@@ -408,7 +395,6 @@ function parseDetailResponse(html) {
             }
         }
 
-        // Trường hợp 2: html vẫn là trang chi tiết SupJav -> trả iframe URL để App fetch tiếp
         var embedMatch = h.match(/<iframe[^>]+src=["']([^"']+)["']/i);
         if (embedMatch && embedMatch[1]) {
             return JSON.stringify({
@@ -425,9 +411,6 @@ function parseDetailResponse(html) {
     }
 }
 
-/**
- * Xử lý embed nhiều bước (trang chi tiết -> upload18.org -> m3u8).
- */
 function parseEmbedResponse(html, sourceUrl) {
     try {
         var h = String(html || "");
@@ -454,15 +437,6 @@ function parseEmbedResponse(html, sourceUrl) {
         }
 
         return JSON.stringify({ url: "", isEmbed: false });
-    } catch (e) {
-        return JSON.stringify({ url: "", isEmbed: false });
-    }
-}
-
-function parseCategoriesResponse(html) { return "[]"; }
-function parseCountriesResponse(html) { return "[]"; }
-function parseYearsResponse(html) { return "[]"; }
-ify({ url: "", isEmbed: false });
     } catch (e) {
         return JSON.stringify({ url: "", isEmbed: false });
     }
