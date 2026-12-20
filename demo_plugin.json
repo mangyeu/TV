@@ -20,7 +20,7 @@
     {
         "id": "supjav",
         "name": "SupJav",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "baseUrl": "https://supjav.blog",
         "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/supjav.js",
         "iconUrl": "https://supjav.blog/images/favicon21.ico"
