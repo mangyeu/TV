@@ -12,7 +12,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "javhdporn_net",
         "name": "JAV HD Porn",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "baseUrl": BASE_URL,
         "iconUrl": "",
         "isEnabled": true,
