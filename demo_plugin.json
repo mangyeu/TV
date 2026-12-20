@@ -18,6 +18,14 @@
         "iconUrl": "https://123av.lol/wp-content/themes/av123/assets/favicon.png"
     },
     {
+        "id": "supjav",
+        "name": "SupJav",
+        "version": "1.0.0",
+        "baseUrl": "https://supjav.blog",
+        "scriptUrl": "https://raw.githubusercontent.com/mangyeu/TV/refs/heads/main/dmo/supjav.js",
+        "iconUrl": ""
+    },
+    {
       "id": "vsphim",
       "name": "Vsphim (XXX)",
       "version": "2.4",
