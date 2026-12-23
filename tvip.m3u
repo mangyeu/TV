@@ -171,7 +171,10 @@ https://618b88f69e53b.streamlock.net/THDT/thdttv/chunklist_w1266156619.m3u8
 #https://freem3u.xyz/api/live/play.m3u8?vid=90
 https://vmttv.dpdns.org/tv360/?id=dong-thap-2
 #EXTINF:-1 tvg-id="lamdong1" group-title="Địa Phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/caicach/lamdong01.jpg", LTV1 HD | TH Lâm Đồng
-https://freem3u.xyz/api/live/play.m3u8?vid=69
+#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36 EdgA/155.0.0.0
+#EXTVLCOPT:http-user-referer=https://lamdongtv.vn/
+https://cfg.truyenhinhdaknong.vn/live/smil:daknong.smil/playlist.m3u8
+#https://freem3u.xyz/api/live/play.m3u8?vid=69
 #EXTINF:-1 tvg-id="lamdong2" group-title="Địa Phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/caicach/lamdong02.jpg", LTV2 HD | TH Lâm Đồng - KV Bình Thuận
 https://freem3u.xyz/api/live/play.m3u8?vid=45
 #EXTINF:-1 tvg-id="tayninh1" group-title="Địa phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/caicach/tayninh.png", TN HD | TH Tây Ninh
@@ -202,9 +205,13 @@ https://247.dpdns.org/module/IPTV/?id=QNgTV2&accKenh=vuminhthanh1
 #EXTINF:-1 tvg-id="quangtri" group-title="Địa Phương" tvg-logo="https://i.imgur.com/6qOelwt.png", QRTV HD | TH Quảng Trị
 https://freem3u.xyz/api/live/play.m3u8?vid=83
 #EXTINF:-1 tvg-id="hanoi1" group-title="Địa Phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/hanoi1.png", HanoiTV1 HD
-https://freem3u.xyz/api/live/play.m3u8?vid=33
+https://vmttv.dpdns.org/tv360/?id=ha-noi-1
+#https://freem3u.xyz/api/live/play.m3u8?vid=33
 #EXTINF:-1 tvg-id="hanoi2" group-title="Địa Phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/hanoi2.png", HanoiTV2 HD
-https://freem3u.xyz/api/live/play.m3u8?vid=34
+#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36 EdgA/155.0.0.0
+#EXTVLCOPT:http-user-referer=https://ovp.sohatv.vn/
+https://s1-nps-cdn.sohatv.vn/live/pull/e1Gfed5kRrNHcJOT/hanoi-online-live/aUs2yzd54CKldpIg/337a54767a7233703637564336316a6d087343b7e9dd5c574318db2923e0517ba967340240a59d27de77e9aef521b14a8f1c9b5582eca3b0bb41ccee8cd3a7ab5ae68221369eb63adad522d7262064163c8f4eacf79f6945fa980ecd6122e43c4522973e9ff556c4349df2f2f961f94b7e62a2a177c32645c4e9cef4409617d1922cd644e1233f22f577b25660e662604d46e8ddf60892980243251a3510d96f99432dbcfa80d4e739e8cebb84a98b1de8a189f09348fb935e01ca28aa5dd9c5/master.m3u8?_le=undefined&_lt=1798033886660
+#https://freem3u.xyz/api/live/play.m3u8?vid=34
 #EXTINF:-1 tvg-id="bacninh" group-title="Địa Phương" tvg-logo="https://i.postimg.cc/BjpqCL1S/BNTV.png", BTN HD | TH Bắc Ninh
 https://freem3u.xyz/api/live/play.m3u8?vid=39
 #EXTINF:-1 tvg-id="caobang" group-title="Địa Phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/caobang.png", CRTV HD | TH Cao Bằng
