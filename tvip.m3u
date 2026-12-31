@@ -166,12 +166,14 @@ https://tv.ctvcamau.vn/live/tv/tv.m3u8
 #EXTINF:-1 tvg-id="dongnai1" group-title="Địa Phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/caicach/dongnai1.png", ĐNRTV1 HD | TH Đồng Nai
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36
 #EXTVLCOPT:http-user-referer=https://baodongnai.com.vn/truyen-hinh/
-https://vmttv.dpdns.org/tv360/?id=dong-nai-1
+https://tv.vietanhtv.top/vieon/vieon.php?id=dong-nai-1
+#https://vmttv.dpdns.org/tv360/?id=dong-nai-1
 #https://cdn-hls.mediatech.vn/hls/raventiger-1578/dongnai/tv1live/source.m3u8
 #https://freem3u.xyz/api/live/play.m3u8?vid=53
 #EXTINF:-1 tvg-id="dongnai2" group-title="Địa Phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/caicach/dongnai2.png", ĐNRTV2 HD | TH Đồng Nai
 #https://freem3u.xyz/api/live/play.m3u8?vid=255
-https://vmttv.dpdns.org/tv360/?id=dong-nai
+https://tv.vietanhtv.top/vieon/vieon.php?id=dong-nai-2
+#https://vmttv.dpdns.org/tv360/?id=dong-nai
 #EXTINF:-1 tvg-id="dongnai3" group-title="Địa phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/caicach/dongnai3.png", ĐNRTV3 HD | TH Đồng Nai
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36 EdgA/155.0.0.0
 #EXTVLCOPT:http-user-referer=https://vieon.vn/truyen-hinh-truc-tuyen/
@@ -180,13 +182,14 @@ https://livecdn-vthcm-bp.vieon.vn/30a3ee62997f43574d91697657d2f761/1792904136000
 #EXTINF:-1 tvg-id="dongthap1" group-title="Địa phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/dongthap1.png", THĐT1 HD | TH Đồng Tháp
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36 EdgA/155.0.0.0
 #EXTVLCOPT:http-user-referer=https://thdt.vn/
-https://vmttv.dpdns.org/tv360/?id=dong-thap-1
-#https://tv.vietanhtv.top/vieon/vieon.php?id=dong-thap-1
+#https://vmttv.dpdns.org/tv360/?id=dong-thap-1
+https://tv.vietanhtv.top/vieon/vieon.php?id=dong-thap-1
 #https://freem3u.xyz/api/live/play.m3u8?vid=54
 #https://618b88f69e53b.streamlock.net/THDT/thdttv/chunklist_w1266156619.m3u8
 #EXTINF:-1 tvg-id="dongthap2" group-title="Địa Phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/dongthap2.png", THĐT2 HD | TH Đồng Tháp
 #https://freem3u.xyz/api/live/play.m3u8?vid=90
-https://vmttv.dpdns.org/tv360/?id=dong-thap-2
+https://tv.vietanhtv.top/vieon/vieon.php?id=dong-thap-2
+#https://vmttv.dpdns.org/tv360/?id=dong-thap-2
 #EXTINF:-1 tvg-id="lamdong1" group-title="Địa Phương" tvg-logo="https://freem3u.xyz/static/images/diaphuong/caicach/lamdong01.jpg", LTV1 HD | TH Lâm Đồng
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36 EdgA/155.0.0.0
 #EXTVLCOPT:http-user-referer=https://lamdongtv.vn/
