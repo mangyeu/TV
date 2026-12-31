@@ -787,5 +787,3 @@ https://stream.pdtvhd.com/live/streams/ctntv.m3u8
 https://stream.pdtvhd.com/live/streams/cnctv.m3u8
 #EXTINF:-1 tvg-id="(no tvg-id)" tvg-name="MYTV" tvg-logo="https://www.cnc.com.kh/pnew/logo/mytv.png" group-title="Cambodia",MYTV 
 https://stream.pdtvhd.com/live/streams/mytv.m3u8
-#EXTINF:-17 player-buffer="50" tvg-id="MyTV.kh" tvg-name="MyTV (1080p)" tvg-logo="https://www.cnc.com.kh/pnew/logo/mytv.png" group-title=" Cambodia",MyTV (1080p)
-https://ip.pdtvhd.com/live/streams/mytv.m3u8
