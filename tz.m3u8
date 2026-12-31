@@ -539,4 +539,7 @@ async function getStream(episodeUrl) {
     }
   };
 }
-
+https://iptv-org.github.io/iptv/countries/vn.m3u
+https://raw.githubusercontent.com/ryanthofferson1/ryanthofferson1.github.io/b94900520b393fa85777c29a7af12c523e93dacf/m3u/vn0.m3u
+https://raw.githubusercontent.com/iptv-org/iptv/master/streams/vn.m3u
+https://raw.githubusercontent.com/Bacbenny/Verceliptv/103bca4d2eca1114ba76d50a08ba0611a2c48704/dekiki
