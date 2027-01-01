@@ -740,8 +740,12 @@ https://live-evg3.tv360.metfone.com.kh/live_hq/13_metfone_film/chunks.m3u8
 
 #EXTINF:-1 tvg-id="CTV8HD.kh@SD" tvg-logo="https://i.imgur.com/yrdr4Po.png" group-title="Cambodia",CTV8 HD
 https://live.pdtvhd.com/hls/ctv8hd.m3u8
+
 #EXTINF:-1 tvg-id="CTV9.kh" tvg-logo="https://i.imgur.com/jgVJt2G.png" group-title="Cambodia",CTV 9
+#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36
+#EXTVLCOPT:http-user-referer=https://www.pdtvhd.com/
 https://stream.pdtvhd.com/live/streams/ctv9_hd_playlist.m3u8
+
 #EXTINF:-1 tvg-id="TV5Cambodia.kh" tvg-logo="https://i.imgur.com/iMZLyoX.png" group-title="Cambodia",TV5 Cambodia
 https://stream.pdtvhd.com/live/streams/ctv5.m3u8
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/vTyPFx1b/4.png" group-title="Cambodia", ARDB TV
@@ -786,4 +790,6 @@ https://stream.pdtvhd.com/live/streams/ctntv.m3u8
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/3Nd17P5P/cnc.jpg" group-title="Cambodia",CNC
 https://stream.pdtvhd.com/live/streams/cnctv.m3u8
 #EXTINF:-1 tvg-id="(no tvg-id)" tvg-name="MYTV" tvg-logo="https://www.cnc.com.kh/pnew/logo/mytv.png" group-title="Cambodia",MYTV 
+#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36
+#EXTVLCOPT:http-user-referer=https://www.pdtvhd.com/
 https://stream.pdtvhd.com/live/streams/mytv.m3u8
