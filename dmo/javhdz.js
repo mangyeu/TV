@@ -2,13 +2,16 @@
 // NHÓM 1: CẤU HÌNH (Config & Metadata)
 // =============================================================================
 
+var BASE_URL = "https://javhdz.today";
+var BASE_HOST = "javhdz.today";
+
 function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.0.3",
-        "baseUrl": "https://javhdz.today",
-        "iconUrl": "https://javhdz.today/favicon.ico",
+        "version": "1.0.4",
+        "baseUrl": BASE_URL,
+        "iconUrl": BASE_URL + "/favicon.ico",
         "isEnabled": true,
         "isAdult": true,
         "type": "MOVIE",
@@ -19,7 +22,7 @@ function getManifest() {
 
 function getAllowedPlayerHosts() {
     return JSON.stringify([
-        "javhdz.today",
+        BASE_HOST,
         "nguonc.com",
         "streamc.xyz"
     ]);
@@ -99,14 +102,14 @@ function getUrlList(slug, filtersJson) {
 
     var finalUrl = "";
     if (filters.category) {
-        finalUrl = "https://javhdz.today/" + filters.category + "/" + sortPath;
+        finalUrl = BASE_URL + "/" + filters.category + "/" + sortPath;
     } else if (!slug || slug === 'recent') {
-        finalUrl = "https://javhdz.today/recent/";
+        finalUrl = BASE_URL + "/recent/";
     } else if (slug.indexOf("http") === 0) {
         finalUrl = slug.replace(/\/+$/, '') + '/';
     } else {
         var cleanSlug = slug.replace(/^\/+/, '').replace(/\/+$/, '');
-        finalUrl = "https://javhdz.today/" + cleanSlug + "/" + sortPath;
+        finalUrl = BASE_URL + "/" + cleanSlug + "/" + sortPath;
     }
 
     var params = [isBrowse ? "ajax=browse_videos" : "ajax=1"];
@@ -119,7 +122,7 @@ function getUrlList(slug, filtersJson) {
 function getUrlSearch(keyword, filtersJson) {
     var filters = JSON.parse(filtersJson || "{}");
     var page = parseInt(filters.page, 10) || 1;
-    var url = "https://javhdz.today/search/video/?s=" + encodeURIComponent(keyword) + "&ajax=1";
+    var url = BASE_URL + "/search/video/?s=" + encodeURIComponent(keyword) + "&ajax=1";
     if (page > 1) url += "&page=" + page;
     return url;
 }
@@ -127,11 +130,11 @@ function getUrlSearch(keyword, filtersJson) {
 function getUrlDetail(slug) {
     if (!slug) return "";
     if (slug.indexOf("http") === 0) return slug;
-    if (slug.indexOf("/") === 0) return "https://javhdz.today" + slug;
-    return "https://javhdz.today/" + slug;
+    if (slug.indexOf("/") === 0) return BASE_URL + slug;
+    return BASE_URL + "/" + slug;
 }
 
-function getUrlCategories() { return "https://javhdz.today/categories/"; }
+function getUrlCategories() { return BASE_URL + "/categories/"; }
 function getUrlCountries() { return ""; }
 function getUrlYears() { return ""; }
 
@@ -285,8 +288,8 @@ var PluginUtils = {
         var u = String(url).trim().replace(/\\\//g, "/");
         if (u.indexOf("//") === 0) return "https:" + u;
         if (u.indexOf("http") === 0) return u;
-        var originMatch = (baseUrl || "https://javhdz.today/").match(/^(https?:\/\/[^\/]+)/i);
-        var origin = originMatch ? originMatch[1] : "https://javhdz.today";
+        var originMatch = (baseUrl || (BASE_URL + "/")).match(/^(https?:\/\/[^\/]+)/i);
+        var origin = originMatch ? originMatch[1] : BASE_URL;
         return u.indexOf("/") === 0 ? (origin + u) : (origin + "/" + u);
     },
 
@@ -432,7 +435,7 @@ function parseMovieDetail(html) {
             }
         }
         if (servers.length === 0) {
-            var embedUrl = PluginUtils.findEmbedUrl(html, "https://javhdz.today/");
+            var embedUrl = PluginUtils.findEmbedUrl(html, BASE_URL + "/");
             if (embedUrl) addServer("Embed Server", embedUrl);
         }
         if (servers.length === 0) servers.push({ name: "Unknown", episodes: [{ id: "", name: "Full", slug: "full" }] });
@@ -464,26 +467,26 @@ function parseMovieDetail(html) {
 function parseDetailResponse(html, sourceUrl) {
     try {
         var hostUrl = sourceUrl || "";
-        var embedUrl = PluginUtils.findEmbedUrl(html, hostUrl || "https://javhdz.today/");
+        var embedUrl = PluginUtils.findEmbedUrl(html, hostUrl || (BASE_URL + "/"));
         if (embedUrl) hostUrl = embedUrl;
         var isSafeEmbed = Boolean(hostUrl) && !PluginUtils.isAdUrl(hostUrl);
         var host = PluginUtils.extractHost(hostUrl);
         return JSON.stringify({
             url: hostUrl,
-            headers: { "User-Agent": DEFAULT_UA, "Referer": "https://javhdz.today/" },
+            headers: { "User-Agent": DEFAULT_UA, "Referer": BASE_URL + "/" },
             subtitles: [],
             isEmbed: isSafeEmbed,
-            allowedHosts: host ? ["javhdz.today", host] : ["javhdz.today"],
+            allowedHosts: host ? [BASE_HOST, host] : [BASE_HOST],
             injectJs: isSafeEmbed ? getEmbedGuardJs() : ""
         });
     } catch (e) {
-        return JSON.stringify({ url: sourceUrl || "", headers: {}, subtitles: [], allowedHosts: ["javhdz.today"], injectJs: "" });
+        return JSON.stringify({ url: sourceUrl || "", headers: {}, subtitles: [], allowedHosts: [BASE_HOST], injectJs: "" });
     }
 }
 
 function parseEmbedResponse(html, sourceUrl) {
     try {
-        var baseUrl = sourceUrl || "https://javhdz.today/";
+        var baseUrl = sourceUrl || (BASE_URL + "/");
         var stream = PluginUtils.findFirstStream(html, baseUrl);
         if (stream) {
             return JSON.stringify({
@@ -503,7 +506,7 @@ function parseEmbedResponse(html, sourceUrl) {
             headers: { "User-Agent": DEFAULT_UA, "Referer": baseUrl },
             subtitles: [],
             isEmbed: Boolean(target),
-            allowedHosts: host ? ["javhdz.today", host] : ["javhdz.today"],
+            allowedHosts: host ? [BASE_HOST, host] : [BASE_HOST],
             injectJs: target ? getEmbedGuardJs() : ""
         });
     } catch (e) {
