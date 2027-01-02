@@ -788,11 +788,15 @@ https://ip.pdtvhd.com/Khmer/streams/PDTVHDMovie.m3u8
 #EXTINF:-1 tvg-logo="https://i.imgur.com/bV6sawt.png" group-title="Cambodia",Fresh News (720p)
 http://streaming.freshnewsasia.com:1935/live/myStream/playlist.m3u8
 
-#EXTINF:-1 tvg-logo="https://i.imgur.com/r523kOq.png" group-title="Cambodia",CTN 
+#EXTINF:-1 tvg-logo="https://i.imgur.com/r523kOq.png" group-title="Cambodia",CTN
+#EXTVLCOPT:http-user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.4402.85
+#EXTVLCOPT:http-user-referer=https://www.pdtvhd.com/
 https://stream.pdtvhd.com/live/streams/ctntv.m3u8
 #EXTINF:-1 tvg-logo="https://i.postimg.cc/3Nd17P5P/cnc.jpg" group-title="Cambodia",CNC
+#EXTVLCOPT:http-user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.4402.85
+#EXTVLCOPT:http-user-referer=https://www.pdtvhd.com/
 https://stream.pdtvhd.com/live/streams/cnctv.m3u8
 #EXTINF:-1 tvg-id="(no tvg-id)" tvg-name="MYTV" tvg-logo="https://www.cnc.com.kh/pnew/logo/mytv.png" group-title="Cambodia",MYTV 
-#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36
+#EXTVLCOPT:http-user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.4402.85
 #EXTVLCOPT:http-user-referer=https://www.pdtvhd.com/
 https://stream.pdtvhd.com/live/streams/mytv.m3u8
